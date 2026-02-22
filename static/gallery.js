@@ -56,11 +56,7 @@ function hasAdminKey() {
   return !!getAdminKey();
 }
 
-function updateAdminButton() {
-  var adminBtn = document.getElementById('gallery-admin-btn');
-  if (!adminBtn) return;
-  adminBtn.textContent = hasAdminKey() ? 'Admin Login: On' : 'Admin Login';
-}
+function updateAdminButton() { }
 
 async function deleteDesign(item, buttonEl) {
   if (!item || !item.id) return;
@@ -187,18 +183,49 @@ function drawPreview(canvas, item) {
   }
 }
 
-function renderGallery(items) {
-  var grid = document.getElementById('gallery-grid');
-  var status = document.getElementById('gallery-status');
-  if (!grid || !status) return;
+var galleryState = {
+  items: [],
+  limit: 24,
+  offset: 0,
+  hasMore: false,
+  total: 0,
+  q: '',
+  region: '',
+  sort: 'newest',
+  loading: false
+};
 
-  grid.innerHTML = '';
-  if (!Array.isArray(items) || items.length === 0) {
-    status.textContent = 'No published designs yet. Publish one from the studio.';
+function setLoadMoreVisible(isVisible) {
+  var btn = document.getElementById('gallery-load-more');
+  if (!btn) return;
+  btn.classList.toggle('hidden', !isVisible);
+}
+
+function updateGalleryStatus(customMessage) {
+  var status = document.getElementById('gallery-status');
+  if (!status) return;
+  if (customMessage) {
+    status.textContent = customMessage;
     return;
   }
+  if (!galleryState.items.length) {
+    status.textContent = 'No matching designs yet.';
+    return;
+  }
+  status.textContent = 'Showing ' + galleryState.items.length + ' of ' + galleryState.total + ' design' + (galleryState.total === 1 ? '' : 's');
+}
 
-  status.textContent = items.length + ' design' + (items.length === 1 ? '' : 's') + ' published';
+function renderGallery(items, append) {
+  var grid = document.getElementById('gallery-grid');
+  if (!grid) return;
+  if (!append) {
+    grid.innerHTML = '';
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    if (!append) updateGalleryStatus('No published designs yet. Publish one from the studio.');
+    return;
+  }
 
   items.forEach(function (item) {
     var card = document.createElement('article');
@@ -255,29 +282,102 @@ function renderGallery(items) {
   });
 }
 
-async function loadGallery() {
+function buildGalleryQuery() {
+  var params = new URLSearchParams();
+  params.set('limit', String(galleryState.limit));
+  params.set('offset', String(galleryState.offset));
+  if (galleryState.q) params.set('q', galleryState.q);
+  if (galleryState.region) params.set('region', galleryState.region);
+  if (galleryState.sort) params.set('sort', galleryState.sort);
+  return params.toString();
+}
+
+async function loadGallery(options) {
+  options = options || {};
+  var reset = options.reset !== false;
   var status = document.getElementById('gallery-status');
-  if (status) status.textContent = 'Loading designs...';
+  var loadMoreBtn = document.getElementById('gallery-load-more');
+  if (galleryState.loading) return;
+  galleryState.loading = true;
+
+  if (reset) {
+    galleryState.offset = 0;
+    galleryState.items = [];
+    galleryState.total = 0;
+    galleryState.hasMore = false;
+    if (status) status.textContent = 'Loading designs...';
+    setLoadMoreVisible(false);
+  } else if (status) {
+    status.textContent = 'Loading more designs...';
+  }
+
+  if (loadMoreBtn) loadMoreBtn.disabled = true;
+
   try {
-    var resp = await fetch('/api/gallery?limit=50');
+    var resp = await fetch('/api/gallery?' + buildGalleryQuery());
     if (!resp.ok) {
       throw new Error('Could not load gallery right now.');
     }
     var data = await resp.json();
-    renderGallery(data.items || []);
+    var incoming = Array.isArray(data.items) ? data.items : [];
+
+    if (reset) {
+      galleryState.items = incoming.slice();
+      renderGallery(incoming, false);
+    } else {
+      galleryState.items = galleryState.items.concat(incoming);
+      renderGallery(incoming, true);
+    }
+
+    galleryState.total = typeof data.total === 'number' ? data.total : galleryState.items.length;
+    galleryState.hasMore = !!data.has_more;
+    galleryState.offset = typeof data.next_offset === 'number' ? data.next_offset : galleryState.items.length;
+    updateGalleryStatus();
+    setLoadMoreVisible(galleryState.hasMore);
   } catch (err) {
-    if (status) status.textContent = err.message || 'Could not load gallery.';
+    updateGalleryStatus(err.message || 'Could not load gallery.');
+  } finally {
+    galleryState.loading = false;
+    if (loadMoreBtn) loadMoreBtn.disabled = false;
   }
 }
 
+var searchDebounce = null;
+
 document.addEventListener('DOMContentLoaded', function () {
-  updateAdminButton();
-  var adminBtn = document.getElementById('gallery-admin-btn');
-  if (adminBtn) {
-    adminBtn.addEventListener('click', function () {
-      setOrClearAdminMode();
+  var searchInput = document.getElementById('gallery-search');
+  var regionSelect = document.getElementById('gallery-region-filter');
+  var sortSelect = document.getElementById('gallery-sort');
+  var loadMoreBtn = document.getElementById('gallery-load-more');
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function (e) {
+      galleryState.q = String(e.target.value || '').trim();
+      if (searchDebounce) clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(function () {
+        loadGallery({ reset: true });
+      }, 220);
     });
   }
-  loadGallery();
+  if (regionSelect) {
+    regionSelect.addEventListener('change', function (e) {
+      galleryState.region = String(e.target.value || '').trim();
+      loadGallery({ reset: true });
+    });
+  }
+  if (sortSelect) {
+    sortSelect.addEventListener('change', function (e) {
+      galleryState.sort = String(e.target.value || 'newest');
+      loadGallery({ reset: true });
+    });
+  }
+  if (loadMoreBtn) {
+    loadMoreBtn.addEventListener('click', function () {
+      if (!galleryState.hasMore) return;
+      loadGallery({ reset: false });
+    });
+  }
+
+  loadGallery({ reset: true });
 });
 

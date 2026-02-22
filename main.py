@@ -3,11 +3,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import asyncio
+from collections import deque
+import hashlib
 import json
 import logging
 import os
 import secrets
 import sqlite3
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -36,8 +39,20 @@ logger = logging.getLogger("risha")
 MAX_GENERATE_BODY_BYTES = int(os.environ.get("MAX_GENERATE_BODY_BYTES", str(12 * 1024 * 1024)))
 MAX_GALLERY_BODY_BYTES = int(os.environ.get("MAX_GALLERY_BODY_BYTES", str(2 * 1024 * 1024)))
 GALLERY_ADMIN_KEY = os.environ.get("GALLERY_ADMIN_KEY", "")
-MAX_CONCURRENT_GENERATIONS = int(os.environ.get("MAX_CONCURRENT_GENERATIONS", "5"))
+MAX_CONCURRENT_GENERATIONS = int(os.environ.get("MAX_CONCURRENT_GENERATIONS", "20"))
+GENERATE_RATE_LIMIT_MAX = int(os.environ.get("GENERATE_RATE_LIMIT_MAX", "24"))
+GENERATE_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("GENERATE_RATE_LIMIT_WINDOW_SECONDS", "300"))
+GALLERY_RATE_LIMIT_MAX = int(os.environ.get("GALLERY_RATE_LIMIT_MAX", "20"))
+GALLERY_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("GALLERY_RATE_LIMIT_WINDOW_SECONDS", "3600"))
+RATE_LIMIT_MAX_TRACKED_KEYS = int(os.environ.get("RATE_LIMIT_MAX_TRACKED_KEYS", "5000"))
+FEEDBACK_RATE_LIMIT_MAX = int(os.environ.get("FEEDBACK_RATE_LIMIT_MAX", "10"))
+FEEDBACK_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("FEEDBACK_RATE_LIMIT_WINDOW_SECONDS", "3600"))
+FEEDBACK_MAX_MESSAGE_CHARS = int(os.environ.get("FEEDBACK_MAX_MESSAGE_CHARS", "2000"))
+FEEDBACK_MAX_CONTEXT_CHARS = int(os.environ.get("FEEDBACK_MAX_CONTEXT_CHARS", "1000"))
+FEEDBACK_IP_HASH_SALT = os.environ.get("FEEDBACK_IP_HASH_SALT", "")
 _generation_semaphore = asyncio.Semaphore(MAX_CONCURRENT_GENERATIONS)
+_rate_limit_lock = asyncio.Lock()
+_rate_limit_buckets: dict[str, deque[float]] = {}
 
 
 def _db_candidates():
@@ -90,21 +105,17 @@ def init_gallery_db():
             )
             """
         )
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def cleanup_known_security_test_rows():
-    conn = get_db_connection()
-    try:
         conn.execute(
             """
-            DELETE FROM designs
-            WHERE lower(name) LIKE '%drop table%'
-               OR lower(comment) LIKE '%onerror%'
-               OR lower(comment) LIKE '%<script%'
-               OR lower(comment) LIKE '%javascript:%'
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL,
+                contact TEXT DEFAULT '',
+                page TEXT DEFAULT 'studio',
+                context TEXT DEFAULT '',
+                ip_hash TEXT DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )
             """
         )
         conn.commit()
@@ -117,6 +128,65 @@ def require_admin(request: Request) -> bool:
         return False
     supplied = request.headers.get("x-admin-key", "")
     return bool(supplied) and secrets.compare_digest(supplied, GALLERY_ADMIN_KEY)
+
+
+def _client_ip(request: Request) -> str:
+    x_forwarded_for = request.headers.get("x-forwarded-for", "")
+    if x_forwarded_for:
+        first = x_forwarded_for.split(",")[0].strip()
+        if first:
+            return first
+    x_real_ip = request.headers.get("x-real-ip", "").strip()
+    if x_real_ip:
+        return x_real_ip
+    return request.client.host if request.client else "unknown"
+
+
+def _feedback_ip_hash(ip: str) -> str:
+    if not ip:
+        return ""
+    payload = f"{FEEDBACK_IP_HASH_SALT}:{ip}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+
+
+async def _check_rate_limit(
+    request: Request, scope: str, max_requests: int, window_seconds: int
+) -> tuple[bool, int]:
+    if max_requests <= 0 or window_seconds <= 0:
+        return True, 0
+
+    now = time.time()
+    cutoff = now - window_seconds
+    key = f"{scope}:{_client_ip(request)}"
+
+    async with _rate_limit_lock:
+        bucket = _rate_limit_buckets.get(key)
+        if bucket is None:
+            bucket = deque()
+            _rate_limit_buckets[key] = bucket
+
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+
+        if len(bucket) >= max_requests:
+            retry_after_seconds = max(1, int(bucket[0] + window_seconds - now))
+            return False, retry_after_seconds
+
+        bucket.append(now)
+
+        if len(_rate_limit_buckets) > RATE_LIMIT_MAX_TRACKED_KEYS:
+            stale_cutoff = now - max(window_seconds, 3600)
+            stale_keys = [
+                bucket_key
+                for bucket_key, bucket_values in _rate_limit_buckets.items()
+                if not bucket_values or bucket_values[-1] < stale_cutoff
+            ]
+            for stale_key in stale_keys:
+                _rate_limit_buckets.pop(stale_key, None)
+                if len(_rate_limit_buckets) <= RATE_LIMIT_MAX_TRACKED_KEYS:
+                    break
+
+    return True, 0
 
 
 def run():
@@ -156,11 +226,17 @@ class GalleryAdminCleanupRequest(BaseModel):
     delete_known_tests: bool = True
 
 
+class FeedbackCreateRequest(BaseModel):
+    message: str
+    contact: str = ""
+    page: str = "studio"
+    context: str = ""
+
+
 @app.on_event("startup")
 async def startup_event():
     try:
         init_gallery_db()
-        cleanup_known_security_test_rows()
     except Exception as err:
         # Don't crash the app on startup if configured volume path is unavailable.
         logger.exception("Gallery DB initialization failed: %s", err)
@@ -274,7 +350,23 @@ async def api_get_practice(difficulty: str, filename: str):
 
 
 @app.post("/api/generate")
-async def api_generate(body: GenerateRequest):
+async def api_generate(body: GenerateRequest, request: Request):
+    is_allowed, retry_after = await _check_rate_limit(
+        request=request,
+        scope="generate",
+        max_requests=GENERATE_RATE_LIMIT_MAX,
+        window_seconds=GENERATE_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    if not is_allowed:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "Too many generation requests from this network. Please try again shortly.",
+                "retryable": True,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
     if _generation_semaphore.locked():
         logger.warning("Generation queue full (%d concurrent)", MAX_CONCURRENT_GENERATIONS)
         return JSONResponse(
@@ -309,10 +401,25 @@ async def api_generate(body: GenerateRequest):
 
 
 @app.post("/api/gallery")
-async def api_post_gallery(body: GalleryCreateRequest):
+async def api_post_gallery(body: GalleryCreateRequest, request: Request):
+    is_allowed, retry_after = await _check_rate_limit(
+        request=request,
+        scope="gallery_publish",
+        max_requests=GALLERY_RATE_LIMIT_MAX,
+        window_seconds=GALLERY_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    if not is_allowed:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "You're publishing too quickly. Please wait a bit and try again.",
+                "retryable": True,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
     try:
         init_gallery_db()
-        cleanup_known_security_test_rows()
         name = (body.name or "").strip()[:64] or "Anonymous"
         comment = (body.comment or "").strip()[:600]
         region = (body.region or "").strip()[:64] or "ramallah"
@@ -356,34 +463,53 @@ async def api_post_gallery(body: GalleryCreateRequest):
 
 
 @app.get("/api/gallery")
-async def api_get_gallery(limit: int = 50):
+async def api_get_gallery(
+    limit: int = 24,
+    offset: int = 0,
+    q: str = "",
+    region: str = "",
+    sort: str = "newest",
+):
     try:
         init_gallery_db()
         max_items = max(1, min(limit, 100))
+        start = max(0, offset)
+        query = (q or "").strip().lower()[:120]
+        region_filter = (region or "").strip().lower()[:64]
+        sort_key = (sort or "newest").strip().lower()
+        order_by = {
+            "newest": "datetime(created_at) DESC, id DESC",
+            "oldest": "datetime(created_at) ASC, id ASC",
+            "name_asc": "lower(name) ASC, id DESC",
+            "name_desc": "lower(name) DESC, id DESC",
+        }.get(sort_key, "datetime(created_at) DESC, id DESC")
+
+        where_parts = []
+        where_params: list[str] = []
+        if query:
+            like_q = f"%{query}%"
+            where_parts.append("(lower(name) LIKE ? OR lower(comment) LIKE ?)")
+            where_params.extend([like_q, like_q])
+        if region_filter:
+            where_parts.append("region = ?")
+            where_params.append(region_filter)
+        where_clause = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
+
         conn = get_db_connection()
         try:
-            conn.execute(
-                """
-                DELETE FROM designs
-                WHERE instr(lower(name), 'drop table') > 0
-                   OR instr(lower(comment), 'onerror') > 0
-                   OR instr(lower(comment), '<script') > 0
-                   OR instr(lower(comment), 'javascript:') > 0
-                """
-            )
-            conn.commit()
+            total = conn.execute(
+                f"SELECT COUNT(*) AS c FROM designs {where_clause}",
+                tuple(where_params),
+            ).fetchone()["c"]
             rows = conn.execute(
-                """
+                f"""
                 SELECT id, name, comment, grid_data, grid_width, grid_height, region, created_at
                 FROM designs
-                WHERE instr(lower(name), 'drop table') = 0
-                  AND instr(lower(comment), 'onerror') = 0
-                  AND instr(lower(comment), '<script') = 0
-                  AND instr(lower(comment), 'javascript:') = 0
-                ORDER BY datetime(created_at) DESC, id DESC
-                LIMIT ?
+                {where_clause}
+                ORDER BY {order_by}
+                LIMIT ? OFFSET ?
                 """,
-                (max_items,),
+                tuple(where_params + [max_items, start]),
             ).fetchall()
         finally:
             conn.close()
@@ -407,7 +533,16 @@ async def api_get_gallery(limit: int = 50):
                 }
             )
 
-        return {"items": items}
+        next_offset = start + len(items)
+        total_count = int(total)
+        return {
+            "items": items,
+            "total": total_count,
+            "offset": start,
+            "limit": max_items,
+            "has_more": next_offset < total_count,
+            "next_offset": next_offset if next_offset < total_count else None,
+        }
     except Exception as e:
         logger.exception("Gallery fetch failed: %s", e)
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
@@ -454,24 +589,112 @@ async def api_admin_cleanup_gallery(body: GalleryAdminCleanupRequest, request: R
             return JSONResponse(status_code=403, content={"detail": "Invalid admin key"})
         if not body.delete_known_tests:
             return {"ok": True, "deleted": 0}
+        # Intentionally non-destructive: comments/names are rendered safely in the UI.
+        # We keep entries rather than deleting by keyword match.
+        return {"ok": True, "deleted": 0}
+    except Exception as e:
+        logger.exception("Gallery admin cleanup failed: %s", e)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
+
+@app.post("/api/feedback")
+async def api_post_feedback(body: FeedbackCreateRequest, request: Request):
+    is_allowed, retry_after = await _check_rate_limit(
+        request=request,
+        scope="feedback_submit",
+        max_requests=FEEDBACK_RATE_LIMIT_MAX,
+        window_seconds=FEEDBACK_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    if not is_allowed:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "Too many feedback submissions from this network. Please try again later.",
+                "retryable": True,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    message = (body.message or "").strip()
+    if not message:
+        return JSONResponse(status_code=400, content={"detail": "Feedback message is required"})
+    message = message[:FEEDBACK_MAX_MESSAGE_CHARS]
+    contact = (body.contact or "").strip()[:200]
+    page = (body.page or "").strip().lower()[:32] or "studio"
+    if page not in {"studio", "gallery", "about", "other"}:
+        page = "other"
+    context = (body.context or "").strip()[:FEEDBACK_MAX_CONTEXT_CHARS]
+    ip_hash = _feedback_ip_hash(_client_ip(request))
+
+    try:
+        init_gallery_db()
         conn = get_db_connection()
         try:
             cur = conn.execute(
                 """
-                DELETE FROM designs
-                WHERE instr(lower(name), 'drop table') > 0
-                   OR instr(lower(comment), 'onerror') > 0
-                   OR instr(lower(comment), '<script') > 0
-                   OR instr(lower(comment), 'javascript:') > 0
-                """
+                INSERT INTO feedback (message, contact, page, context, ip_hash)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (message, contact, page, context, ip_hash),
             )
             conn.commit()
-            deleted = int(cur.rowcount or 0)
+            feedback_id = cur.lastrowid
+        finally:
+            conn.close()
+        return {"ok": True, "id": feedback_id}
+    except Exception as e:
+        logger.exception("Feedback submit failed: %s", e)
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+@app.get("/api/admin/feedback")
+async def api_get_feedback_admin(request: Request, limit: int = 50, offset: int = 0):
+    try:
+        if not GALLERY_ADMIN_KEY:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Admin feedback view not configured on this deploy"},
+            )
+        if not require_admin(request):
+            return JSONResponse(status_code=403, content={"detail": "Invalid admin key"})
+
+        init_gallery_db()
+        max_items = max(1, min(limit, 200))
+        start = max(0, offset)
+        conn = get_db_connection()
+        try:
+            total = conn.execute("SELECT COUNT(*) AS c FROM feedback").fetchone()["c"]
+            rows = conn.execute(
+                """
+                SELECT id, message, contact, page, context, ip_hash, created_at
+                FROM feedback
+                ORDER BY datetime(created_at) DESC, id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (max_items, start),
+            ).fetchall()
         finally:
             conn.close()
 
-        return {"ok": True, "deleted": deleted}
+        items = [
+            {
+                "id": row["id"],
+                "message": row["message"],
+                "contact": row["contact"],
+                "page": row["page"],
+                "context": row["context"],
+                "ip_hash": row["ip_hash"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+        next_offset = start + len(items)
+        return {
+            "items": items,
+            "total": int(total),
+            "has_more": next_offset < int(total),
+            "next_offset": next_offset if next_offset < int(total) else None,
+        }
     except Exception as e:
-        logger.exception("Gallery admin cleanup failed: %s", e)
+        logger.exception("Feedback admin fetch failed: %s", e)
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})

@@ -40,7 +40,6 @@
       <nav class="gallery-nav">
         <a class="text-btn text-btn--link" href="/">Studio</a>
         <a class="text-btn text-btn--link" href="/about">About</a>
-        <button id="gallery-admin-btn" class="text-btn text-btn--compact" type="button" title="Set or clear admin key">Admin Login</button>
       </nav>
     </header>
 
@@ -50,8 +49,34 @@
         <p class="gallery-subtitle">Published tatreez designs from the risha studio.</p>
       </section>
 
+      <section class="gallery-filters">
+        <input id="gallery-search" class="input gallery-search" type="search" placeholder="Search by name or comment">
+        <select id="gallery-region-filter" class="select gallery-select">
+          <option value="">All regions</option>
+          <option value="ramallah">Ramallah</option>
+          <option value="bethlehem">Bethlehem</option>
+          <option value="hebron">Al-Khalil</option>
+          <option value="jaffa">Yaffa</option>
+          <option value="gaza">Gaza</option>
+          <option value="beersaba">Bir Al-Sabi'</option>
+          <option value="quds">Al-Quds</option>
+          <option value="jalil">Al-Jalil</option>
+          <option value="nablus">Nablus</option>
+          <option value="lyddramla">Al-Lydd &amp; Ramla</option>
+        </select>
+        <select id="gallery-sort" class="select gallery-select">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="name_asc">Name A-Z</option>
+          <option value="name_desc">Name Z-A</option>
+        </select>
+      </section>
+
       <div id="gallery-status" class="gallery-status">Loading designs...</div>
       <div id="gallery-grid" class="gallery-grid"></div>
+      <div class="gallery-load-more-wrap">
+        <button id="gallery-load-more" class="text-btn text-btn--save hidden" type="button">Load more</button>
+      </div>
     </main>
   </div>
 
