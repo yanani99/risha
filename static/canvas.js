@@ -755,6 +755,7 @@ function processImageToGrid(imgSrc, reqW, reqH) {
       var gridData = initGrid(finalW, finalH);
       var colors = getRegionPaletteColors();
       var useDmcPalette = DMC_LIST.length > 0;
+      var dmcColorCache = {};
 
       var cellW = img.width / finalW;
       var cellH = img.height / finalH;
@@ -791,8 +792,12 @@ function processImageToGrid(imgSrc, reqW, reqH) {
           }
 
           if (useDmcPalette) {
-            var closestDmc = findClosestDmcEntry(avgR, avgG, avgB);
-            gridData[y][x] = closestDmc ? closestDmc.hex : findClosestColor(avgR, avgG, avgB, colors);
+            var cacheKey = Math.round(avgR) + ',' + Math.round(avgG) + ',' + Math.round(avgB);
+            if (!dmcColorCache[cacheKey]) {
+              var closestDmc = findClosestDmcEntry(avgR, avgG, avgB);
+              dmcColorCache[cacheKey] = closestDmc ? closestDmc.hex : findClosestColor(avgR, avgG, avgB, colors);
+            }
+            gridData[y][x] = dmcColorCache[cacheKey];
           } else {
             gridData[y][x] = findClosestColor(avgR, avgG, avgB, colors);
           }
@@ -1957,6 +1962,16 @@ document.addEventListener('DOMContentLoaded', function () {
   renderRecentColors();
   populateMotifs();
   updateRegionInfo();
+  loadDmcPalette().then(function () {
+    var palette = getRegionPaletteColors();
+    if (palette.length && palette.indexOf(state.currentColor) === -1) {
+      setCurrentColor(palette[0], false);
+    } else {
+      updateSwatches();
+      updateRegionInfo();
+      renderCanvas();
+    }
+  });
   var loadedPendingDesign = tryLoadPendingGalleryDesign();
   renderPatternHistory();
   if (!loadedPendingDesign) {
@@ -2005,7 +2020,8 @@ document.addEventListener('DOMContentLoaded', function () {
   // Region change -> update swatches + motifs
   document.getElementById('region-select').addEventListener('change', function (e) {
     state.region = e.target.value;
-    setCurrentColor(currentRegion().colors[0], false);
+    var nextPalette = getRegionPaletteColors();
+    setCurrentColor((nextPalette[0] || currentRegion().colors[0]), false);
 
     populateMotifs();
     updateRegionInfo();
