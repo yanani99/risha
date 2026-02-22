@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Gallery - risha</title>
+  <meta name="description" content="Browse community Tatreez embroidery patterns. risha - Palestinian Tatreez studio.">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Gallery - risha">
+  <meta property="og:description" content="Browse community Tatreez embroidery patterns. risha - Palestinian Tatreez studio.">
+  <meta property="og:url" content="{{ request.url }}">
+  <meta property="og:image" content="{{ request.base_url }}static/img/ramallah.jpg">
+  <meta property="og:site_name" content="risha">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gallery - risha">
+  <meta name="twitter:description" content="Browse community Tatreez embroidery patterns. risha - Palestinian Tatreez studio.">
+  <meta name="twitter:image" content="{{ request.base_url }}static/img/ramallah.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    body {
+      overflow-y: auto;
+      background: var(--bg);
+    }
+  </style>
+</head>
+<body class="gallery-page">
+  <div class="gallery-shell">
+    <header class="gallery-header">
+      <a href="/" class="gallery-brand">
+        <span class="brand-name">risha</span>
+        <span class="brand-cross">x</span>
+        <span class="brand-arabic">ريشة</span>
+      </a>
+      <nav class="gallery-nav">
+        <a class="text-btn text-btn--link" href="/">Studio</a>
+        <a class="text-btn text-btn--link" href="/about">About</a>
+        <button id="gallery-admin-btn" class="text-btn text-btn--compact" type="button" title="Set or clear admin key">Admin Login</button>
+      </nav>
+    </header>
+
+    <main class="gallery-main">
+      <section class="gallery-intro">
+        <h1 class="gallery-title">Public Gallery</h1>
+        <p class="gallery-subtitle">Published tatreez designs from the risha studio.</p>
+      </section>
+
+      <div id="gallery-status" class="gallery-status">Loading designs...</div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </main>
+  </div>
+
+  <script src="/static/gallery.js"></script>
+</body>
+</html>
+

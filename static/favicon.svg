@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#F0E8DC"/>
+  <g stroke="#8B1515" stroke-width="2.5" stroke-linecap="round">
+    <!-- Top -->
+    <line x1="12" y1="4" x2="20" y2="12"/><line x1="20" y1="4" x2="12" y2="12"/>
+    <!-- Left -->
+    <line x1="4" y1="12" x2="12" y2="20"/><line x1="12" y1="12" x2="4" y2="20"/>
+    <!-- Center -->
+    <line x1="12" y1="12" x2="20" y2="20"/><line x1="20" y1="12" x2="12" y2="20"/>
+    <!-- Right -->
+    <line x1="20" y1="12" x2="28" y2="20"/><line x1="28" y1="12" x2="20" y2="20"/>
+    <!-- Bottom -->
+    <line x1="12" y1="20" x2="20" y2="28"/><line x1="20" y1="20" x2="12" y2="28"/>
+  </g>
+</svg>

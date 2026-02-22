@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>risha &mdash; Palestinian Tatreez studio</title>
+  <meta name="description" content="AI-powered Palestinian Tatreez embroidery pattern generator. Create traditional cross-stitch designs from text or images.">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <!-- Open Graph / Link preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="risha — Palestinian Tatreez studio">
+  <meta property="og:description" content="AI-powered Palestinian Tatreez embroidery pattern generator. Create traditional cross-stitch designs from text or images.">
+  <meta property="og:url" content="{{ request.url }}">
+  <meta property="og:image" content="{{ request.base_url }}static/img/ramallah.jpg">
+  <meta property="og:image:alt" content="Traditional Ramallah tatreez embroidery">
+  <meta property="og:site_name" content="risha">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="risha — Palestinian Tatreez studio">
+  <meta name="twitter:description" content="AI-powered Palestinian Tatreez embroidery pattern generator. Create traditional cross-stitch designs from text or images.">
+  <meta name="twitter:image" content="{{ request.base_url }}static/img/ramallah.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="prefetch" href="/static/img/ramallah.jpg">
+  <link rel="prefetch" href="/static/img/bethlehem.jpg">
+  <link rel="prefetch" href="/static/img/hebron.jpg">
+  <link rel="prefetch" href="/static/img/jaffa.jpg">
+  <link rel="prefetch" href="/static/img/gaza.jpg">
+  <link rel="prefetch" href="/static/img/beersaba.jpg">
+  <link rel="prefetch" href="/static/img/quds.jpg">
+  <link rel="prefetch" href="/static/img/jalil.jpg">
+  <link rel="prefetch" href="/static/img/nablus.jpg">
+  <link rel="prefetch" href="/static/img/lyddramla.jpg">
+</head>
+
+<body>
+  <div class="app">
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <a href="/about" class="brand-about-top-right">ABOUT</a>
+        <div class="brand-top-bar"></div>
+        <img class="brand-texture" src="/static/img/jalil.jpg" alt="">
+        <div class="brand-text">
+          <div class="brand-lockup">
+            <span class="brand-name">risha</span>
+            <span class="brand-cross">✕</span>
+            <span class="brand-arabic">ريشة</span>
+          </div>
+          <div class="brand-sub">
+            <span class="brand-tagline">Palestinian Tatreez studio</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-body">
+
+        <div class="field">
+          <label class="label" for="description">Describe your pattern</label>
+          <textarea id="description" class="textarea" rows="2"
+            placeholder="Cypress trees, stars, Ramallah wedding panel..."></textarea>
+        </div>
+
+        <div class="field">
+          <label class="label">Reference image</label>
+          <div class="upload-group">
+            <label id="drop-area" class="dropzone">
+              <div id="img-preview-wrap" class="img-preview hidden">
+                <img id="img-preview" alt="Preview">
+                <button id="img-clear" class="img-clear" type="button" title="Remove">&times;</button>
+              </div>
+              <div id="drop-prompt" class="drop-prompt">
+                <svg class="drop-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M3 13.5v1.75A1.75 1.75 0 004.75 17h10.5A1.75 1.75 0 0017 15.25V13.5M10 3v9M7 9l3 3 3-3" />
+                </svg>
+                <span id="file-label">Drop or select</span>
+              </div>
+              <input id="reference-image" type="file" accept="image/*" style="display:none">
+            </label>
+            <label class="camera-label" title="Take a photo with your camera">
+              <svg class="camera-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M2 7.5A1.5 1.5 0 013.5 6H5l1.5-2h7L15 6h1.5A1.5 1.5 0 0118 7.5v8A1.5 1.5 0 0116.5 17h-13A1.5 1.5 0 012 15.5V7.5z" />
+                <circle cx="10" cy="11" r="2.5" />
+              </svg>
+              <span>Camera</span>
+              <input id="reference-camera" type="file" accept="image/*" capture="environment" style="display:none">
+            </label>
+          </div>
+        </div>
+
+        <div class="sep sep--style"><span>Style</span></div>
+
+        <div class="field field--region">
+          <label class="label" for="region-select">Region</label>
+          <select id="region-select" class="select">
+            <option value="ramallah">Ramallah — رام الله</option>
+            <option value="bethlehem">Bethlehem — بيت لحم</option>
+            <option value="hebron">Al-Khalil — الخليل</option>
+            <option value="jaffa">Yaffa — يافا</option>
+            <option value="gaza">Gaza — غزة</option>
+            <option value="beersaba">Bir Al-Sabi' — بئر السبع</option>
+            <option value="quds">Al-Quds — القدس</option>
+            <option value="jalil">Al-Jalil — الجليل</option>
+            <option value="nablus">Nablus — نابلس</option>
+            <option value="lyddramla">Al-Lydd &amp; Ramla — اللد والرملة</option>
+          </select>
+          <div id="region-info" class="region-info"></div>
+        </div>
+
+        <div class="field">
+          <label class="label" for="motif-select">Motif</label>
+          <select id="motif-select" class="select"></select>
+        </div>
+
+        <div class="field">
+          <label class="label">Repeat</label>
+          <div class="tab-group" id="repeat-tabs">
+            <button class="tab tab--on" data-value="single">Single</button>
+            <button class="tab" data-value="repeating">Repeating</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="label">Flow</label>
+          <div class="tab-group" id="flow-tabs">
+            <button class="tab tab--on" data-value="radial">Radial</button>
+            <button class="tab" data-value="horizontal">Horizontal</button>
+            <button class="tab" data-value="vertical">Vertical</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="label">Density</label>
+          <div class="tab-group" id="density-tabs">
+            <button class="tab" data-value="sparse">Sparse</button>
+            <button class="tab tab--on" data-value="balanced">Balanced</button>
+            <button class="tab" data-value="dense">Dense</button>
+          </div>
+        </div>
+
+        <div class="sep sep--grid"><span>Grid</span></div>
+
+        <div class="field field--grid-sliders">
+          <div class="slider-pair">
+            <div class="slider-group">
+              <div class="slider-meta">
+                <span class="label">Width</span>
+                <span class="slider-num" id="width-val">160</span>
+              </div>
+              <input id="grid-width" type="range" min="10" max="200" value="160" class="range">
+            </div>
+            <div class="slider-group">
+              <div class="slider-meta">
+                <span class="label">Height</span>
+                <span class="slider-num" id="height-val">80</span>
+              </div>
+              <input id="grid-height" type="range" min="10" max="200" value="80" class="range">
+            </div>
+          </div>
+        </div>
+
+        <button id="generate-btn" class="gen-btn">
+          <span id="generate-text">Generate</span>
+          <span id="generate-spinner" class="spin hidden"></span>
+        </button>
+
+        <div id="error-area" class="error hidden"></div>
+
+      </div>
+    </aside>
+
+    <main class="main">
+
+      <div class="toolbar">
+        <div class="t-left">
+
+          <div class="tool-group">
+            <div class="btn-group">
+              <button id="btn-cross" class="icon-btn icon-btn--on" title="Cross-stitch: draw X marks">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round">
+                  <line x1="1.5" y1="1.5" x2="12.5" y2="12.5" />
+                  <line x1="12.5" y1="1.5" x2="1.5" y2="12.5" />
+                </svg>
+              </button>
+              <button id="btn-block" class="icon-btn" title="Block fill: draw solid squares">
+                <svg class="icon" viewBox="0 0 14 14" fill="currentColor">
+                  <rect x="1" y="1" width="5" height="5" rx="0.5" />
+                  <rect x="8" y="1" width="5" height="5" rx="0.5" />
+                  <rect x="1" y="8" width="5" height="5" rx="0.5" />
+                  <rect x="8" y="8" width="5" height="5" rx="0.5" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label">Stitch view</span>
+          </div>
+
+          <div class="t-sep"></div>
+
+          <div class="tool-group">
+            <div class="btn-group" id="symmetry-group">
+              <button id="sym-none" class="icon-btn icon-btn--on" title="No symmetry — draw freely">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round">
+                  <rect x="2" y="2" width="10" height="10" rx="1.2" />
+                </svg>
+              </button>
+              <button id="sym-h" class="icon-btn"
+                title="Mirror left ↔ right: each stitch is reflected across the vertical centre">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="1.5" x2="7" y2="12.5" stroke-dasharray="2 1.5" />
+                  <polyline points="4.5,4.5 2,7 4.5,9.5" />
+                  <polyline points="9.5,4.5 12,7 9.5,9.5" />
+                </svg>
+              </button>
+              <button id="sym-v" class="icon-btn"
+                title="Mirror top ↔ bottom: each stitch is reflected across the horizontal centre">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="1.5" y1="7" x2="12.5" y2="7" stroke-dasharray="2 1.5" />
+                  <polyline points="4.5,4.5 7,2 9.5,4.5" />
+                  <polyline points="4.5,9.5 7,12 9.5,9.5" />
+                </svg>
+              </button>
+              <button id="sym-4" class="icon-btn"
+                title="4-way mirror: each stitch is reflected both horizontally and vertically — ideal for medallion and radial patterns">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="1.5" x2="7" y2="12.5" stroke-dasharray="2 1.5" />
+                  <line x1="1.5" y1="7" x2="12.5" y2="7" stroke-dasharray="2 1.5" />
+                  <polyline points="4.5,4.5 2,7 4.5,9.5" />
+                  <polyline points="9.5,4.5 12,7 9.5,9.5" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label">Symmetry</span>
+          </div>
+
+          <div class="t-sep"></div>
+
+          <div class="tool-group">
+            <div class="btn-group">
+              <button id="toggle-tiling" class="icon-btn" title="Toggle tiling preview">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round">
+                  <rect x="2" y="2" width="10" height="10" rx="1.2" />
+                  <line x1="7" y1="2" x2="7" y2="12" stroke-dasharray="2 1.5" />
+                  <line x1="2" y1="7" x2="12" y2="7" stroke-dasharray="2 1.5" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label">Tiling</span>
+          </div>
+
+          <div class="tool-group">
+            <div class="color-row">
+              <div id="swatch-container" class="swatches"></div>
+              <label class="cc-wrap" title="Custom color">
+                <input type="color" id="custom-color" value="#8B0000">
+                <span class="cc-pip"></span>
+              </label>
+            </div>
+
+            <div id="color-history-row" class="color-row hidden" style="margin-top:-6px;">
+              <div id="color-history" class="swatches swatches--sm"></div>
+            </div>
+
+            <span class="tool-label">Colors</span>
+          </div>
+        </div>
+
+        <div class="t-right">
+          <div class="tool-group">
+            <div class="btn-group">
+              <button id="undo-btn" class="icon-btn" title="Undo (Ctrl+Z)">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4.5 5.5L2 8l2.5 2.5" />
+                  <path d="M2 8h6c1.7 0 3-1.3 3-3s-1.3-3-3-3H6" />
+                </svg>
+              </button>
+              <button id="redo-btn" class="icon-btn" title="Redo (Ctrl+Y)">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.5 5.5L12 8l-2.5 2.5" />
+                  <path d="M12 8H6c-1.7 0-3-1.3-3-3s1.3-3 3-3h2" />
+                </svg>
+              </button>
+              <button id="clear-btn" class="icon-btn clear-btn" title="Clear canvas">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 5.5h6l-.7 6H4.7z" />
+                  <line x1="2.5" y1="4" x2="11.5" y2="4" />
+                  <path d="M5.5 4V3h3v1" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label">Canvas Actions</span>
+          </div>
+
+          <div class="t-sep"></div>
+          <div class="tool-group">
+            <div class="zoom-ctl">
+              <button id="zoom-out" class="zoom-btn">&minus;</button>
+              <span id="zoom-display" class="zoom-num">15</span>
+              <button id="zoom-in" class="zoom-btn">+</button>
+            </div>
+            <span class="tool-label" style="font-size: 10px;">Zoom</span>
+          </div>
+
+          <div class="t-sep"></div>
+
+          <div class="tool-group">
+            <div class="download-controls">
+              <button id="save-design" class="text-btn text-btn--save">Save Design</button>
+              <button id="publish-btn" class="text-btn">Publish</button>
+              <select id="download-format" class="toolbar-select" title="Download format">
+                <option value="png">PNG</option>
+                <option value="svg">SVG</option>
+                <option value="pdf">PDF</option>
+                <option value="json">JSON</option>
+              </select>
+              <button id="download-btn" class="text-btn">
+                Download
+                <svg class="icon icon--xs" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"
+                  stroke-linecap="round">
+                  <line x1="5" y1="1" x2="5" y2="7.5" />
+                  <polyline points="2.5,5.5 5,8 7.5,5.5" />
+                  <line x1="1" y1="9.2" x2="9" y2="9.2" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label" style="font-size: 10px;">Save &amp; Download</span>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- Mobile hamburger toggle -->
+      <button id="mobile-menu-btn" class="icon-btn mobile-menu-btn" title="Menu">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="canvas-area">
+        <div class="canvas-area-inner">
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="grid-canvas" style="touch-action:none; display:block; cursor:crosshair;"></canvas>
+          </div>
+          <div id="tiling-preview" class="tiling-preview hidden">
+            <canvas id="tiling-preview-canvas" width="200" height="200"></canvas>
+          </div>
+        </div>
+
+        <div id="info-panel" class="info hidden">
+          <span class="info-pill">Pattern</span>
+          <div class="info-body">
+            <strong id="info-name"></strong>
+            <p id="info-desc"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pattern-history-wrap">
+        <div class="pattern-history-title">Recent designs</div>
+        <div id="pattern-history" class="pattern-history hidden"></div>
+        <div id="pattern-history-empty" class="pattern-history-empty">Recent designs are canvas snapshots. Use Generate or Save to add one.</div>
+      </div>
+
+      <button id="gallery-lip-toggle" class="gallery-lip-toggle" type="button" aria-expanded="false"
+        aria-controls="gallery-lip-panel">
+        Gallery
+      </button>
+      <aside id="gallery-lip-panel" class="gallery-lip-panel" aria-hidden="true">
+        <div class="gallery-lip-title">Public Gallery</div>
+        <p class="gallery-lip-copy">Publish your favorite designs in the public risha gallery.</p>
+        <a href="/gallery" class="text-btn text-btn--link gallery-lip-link">Open Gallery</a>
+      </aside>
+    </main>
+  </div>
+
+  <div id="publish-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+      <h2 id="publish-title" class="modal-title">Publish to Gallery</h2>
+      <p class="modal-subtitle">Share the current canvas with your name and an optional note.</p>
+
+      <div class="field">
+        <label class="label" for="publish-name">Name or username</label>
+        <input id="publish-name" class="input" type="text" maxlength="64" placeholder="Your name">
+      </div>
+
+      <div class="field">
+        <label class="label" for="publish-comment">Comment (optional)</label>
+        <textarea id="publish-comment" class="textarea" rows="3" maxlength="600"
+          placeholder="A short note about this design"></textarea>
+      </div>
+
+      <div id="publish-feedback" class="publish-feedback hidden"></div>
+
+      <div class="modal-actions">
+        <button id="publish-cancel" class="text-btn" type="button">Cancel</button>
+        <button id="publish-submit" class="text-btn text-btn--save" type="button">Publish to Gallery</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="/static/canvas.js"></script>
+  <script>
+    document.getElementById('mobile-menu-btn')?.addEventListener('click', function () {
+      document.getElementById('sidebar').classList.toggle('sidebar--open');
+    });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# JavaScript / frontend
+node_modules/
+coverage/
+
+# Build artifacts
+build/
+dist/
+
+# Logs
+*.log
+test.png
+
+# Environment / secrets
+.env*
+!.env.example
+*.pem
+*.db
+*.sqlite3
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.cursor/
+.claude/
+CLAUDE.md
+
+# Railway local metadata
+.railway/
+
+# Local admin notes (never commit)
+risha-admin.local.md
