@@ -32,6 +32,7 @@ GALLERY_DB_PATH = os.environ.get("GALLERY_DB_PATH", "gallery.db")
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
+PRACTICE_DIR = BASE_DIR / "practice"
 FALLBACK_DB_PATH = os.environ.get("GALLERY_DB_FALLBACK_PATH", "/tmp/gallery.db")
 ACTIVE_GALLERY_DB_PATH = GALLERY_DB_PATH
 logger = logging.getLogger("risha")
@@ -310,6 +311,42 @@ async def gallery(request: Request):
             """,
             status_code=200,
         )
+
+
+@app.get("/api/practice")
+async def api_list_practice():
+    designs = []
+    if not PRACTICE_DIR.is_dir():
+        return {"items": designs}
+    for difficulty_dir in sorted(PRACTICE_DIR.iterdir()):
+        if not difficulty_dir.is_dir():
+            continue
+        difficulty = difficulty_dir.name.replace(" designs", "").strip()
+        for f in sorted(difficulty_dir.glob("*.json")):
+            designs.append({
+                "id": f.stem,
+                "name": f.stem.replace("-", " ").replace("_", " ").title(),
+                "difficulty": difficulty,
+                "filename": f.name,
+                "path": f"{difficulty_dir.name}/{f.name}",
+            })
+    return {"items": designs}
+
+
+@app.get("/api/practice/{difficulty}/{filename}")
+async def api_get_practice(difficulty: str, filename: str):
+    safe_diff = Path(difficulty).name
+    safe_file = Path(filename).name
+    if not safe_file.endswith(".json"):
+        return JSONResponse(status_code=400, content={"detail": "Invalid file"})
+    filepath = PRACTICE_DIR / safe_diff / safe_file
+    if not filepath.is_file():
+        return JSONResponse(status_code=404, content={"detail": "Design not found"})
+    try:
+        data = json.loads(filepath.read_text(encoding="utf-8"))
+        return data
+    except Exception:
+        return JSONResponse(status_code=500, content={"detail": "Failed to load design"})
 
 
 @app.post("/api/generate")
