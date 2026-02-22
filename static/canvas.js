@@ -146,6 +146,11 @@ var RECENT_COLOR_STORAGE_KEY = 'rishaRecentColors';
 var MAX_RECENT_COLORS = 5;
 var USERNAME_STORAGE_KEY = 'rishaUsername';
 var PENDING_GALLERY_LOAD_KEY = 'rishaPendingLoad';
+var ADMIN_KEY_STORAGE = 'rishaGalleryAdminKey';
+var DMC_LIST = [];
+var DMC_BY_HEX = {};
+var DMC_NEAREST_CACHE = {};
+var REGION_DMC_PALETTE_CACHE = {};
 
 function isValidHexColor(value) {
   return /^#[0-9A-F]{6}$/i.test(value || '');
@@ -226,6 +231,13 @@ function setCurrentColor(color, trackRecent) {
 
 function currentRegion() {
   return REGIONS[state.region] || REGIONS.ramallah;
+}
+
+function normalizeHexColor(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.charAt(0) !== '#') raw = '#' + raw;
+  return raw.toUpperCase();
 }
 
 function initGrid(w, h) {
@@ -485,12 +497,13 @@ function onPointerUp(e) {
 function updateSwatches() {
   var container = document.getElementById('swatch-container');
   container.innerHTML = '';
-  var colors = currentRegion().colors;
+  var colors = getRegionPaletteColors();
   colors.forEach(function (color) {
     var btn = document.createElement('button');
     btn.className = 'swatch-btn';
     btn.style.backgroundColor = color;
-    btn.title = color;
+    var dmc = getDmcEntryForHex(color);
+    btn.title = dmc ? ('DMC ' + dmc.code + ' - ' + dmc.name + ' (' + color + ')') : color;
     if (color === state.currentColor) btn.classList.add('swatch-active');
     btn.addEventListener('click', function () {
       setCurrentColor(color, true);
@@ -503,7 +516,8 @@ function updateSwatches() {
 }
 
 function updateRegionTint() {
-  var primary = currentRegion().colors[0];
+  var palette = getRegionPaletteColors();
+  var primary = palette[0] || currentRegion().colors[0];
   var r = parseInt(primary.slice(1, 3), 16);
   var g = parseInt(primary.slice(3, 5), 16);
   var b = parseInt(primary.slice(5, 7), 16);
@@ -517,7 +531,7 @@ function updateRegionInfo() {
   var regionId = state.region;
   var region = currentRegion();
   var el = document.getElementById('region-info');
-  var dots = region.colors.map(function (c) {
+  var dots = getRegionPaletteColors().map(function (c) {
     return '<span class="region-dot" style="background:' + c + '"></span>';
   }).join('');
   el.innerHTML =
@@ -617,6 +631,90 @@ function colorDistanceLab(lab1, lab2) {
   return Math.sqrt(dl * dl + da * da + db * db);
 }
 
+function findClosestDmcEntry(r, g, b) {
+  if (!DMC_LIST.length) return null;
+  var targetLab = rgb2lab([r, g, b]);
+  var minD = Infinity;
+  var closest = DMC_LIST[0];
+  for (var i = 0; i < DMC_LIST.length; i++) {
+    var d = colorDistanceLab(targetLab, DMC_LIST[i].lab);
+    if (d < minD) {
+      minD = d;
+      closest = DMC_LIST[i];
+    }
+  }
+  return closest;
+}
+
+function getDmcEntryForHex(hexColor) {
+  var normalized = normalizeHexColor(hexColor);
+  if (!isValidHexColor(normalized) || !DMC_LIST.length) return null;
+  if (DMC_BY_HEX[normalized]) return DMC_BY_HEX[normalized];
+  if (DMC_NEAREST_CACHE[normalized]) return DMC_NEAREST_CACHE[normalized];
+  var rgb = hexToRgb(normalized);
+  var closest = findClosestDmcEntry(rgb[0], rgb[1], rgb[2]);
+  if (closest) DMC_NEAREST_CACHE[normalized] = closest;
+  return closest;
+}
+
+function getRegionPaletteColors() {
+  var region = currentRegion();
+  if (!region || !Array.isArray(region.colors)) return [];
+  if (!DMC_LIST.length) return region.colors;
+
+  var cacheKey = state.region + '|' + region.colors.join(',');
+  if (REGION_DMC_PALETTE_CACHE[cacheKey]) return REGION_DMC_PALETTE_CACHE[cacheKey].slice();
+
+  var seen = {};
+  var mapped = [];
+  for (var i = 0; i < region.colors.length; i++) {
+    var entry = getDmcEntryForHex(region.colors[i]);
+    var hex = entry ? entry.hex : normalizeHexColor(region.colors[i]);
+    if (!isValidHexColor(hex) || seen[hex]) continue;
+    seen[hex] = true;
+    mapped.push(hex);
+  }
+  REGION_DMC_PALETTE_CACHE[cacheKey] = mapped.length ? mapped.slice() : region.colors.slice();
+  return REGION_DMC_PALETTE_CACHE[cacheKey].slice();
+}
+
+function loadDmcPalette() {
+  return fetch('/static/dmc_list.json', { cache: 'no-cache' })
+    .then(function (resp) {
+      if (!resp.ok) throw new Error('DMC palette file missing');
+      return resp.json();
+    })
+    .then(function (raw) {
+      DMC_LIST = [];
+      DMC_BY_HEX = {};
+      DMC_NEAREST_CACHE = {};
+      REGION_DMC_PALETTE_CACHE = {};
+
+      Object.keys(raw || {}).forEach(function (key) {
+        var item = raw[key] || {};
+        var code = String(item.number || key || '').toUpperCase();
+        var name = String(item.readableName || item.name || code || '').trim();
+        var hex = normalizeHexColor(item.hex || '');
+        if (!code || !isValidHexColor(hex)) return;
+        var rgb = hexToRgb(hex);
+        var entry = {
+          code: code,
+          name: name || code,
+          hex: hex,
+          lab: rgb2lab(rgb),
+        };
+        DMC_LIST.push(entry);
+        if (!DMC_BY_HEX[hex]) DMC_BY_HEX[hex] = entry;
+      });
+    })
+    .catch(function () {
+      DMC_LIST = [];
+      DMC_BY_HEX = {};
+      DMC_NEAREST_CACHE = {};
+      REGION_DMC_PALETTE_CACHE = {};
+    });
+}
+
 function findClosestColor(r, g, b, hexColors) {
   var targetLab = rgb2lab([r, g, b]);
   var minD = Infinity;
@@ -655,7 +753,8 @@ function processImageToGrid(imgSrc, reqW, reqH) {
       octx.drawImage(img, 0, 0, img.width, img.height);
 
       var gridData = initGrid(finalW, finalH);
-      var colors = currentRegion().colors;
+      var colors = getRegionPaletteColors();
+      var useDmcPalette = DMC_LIST.length > 0;
 
       var cellW = img.width / finalW;
       var cellH = img.height / finalH;
@@ -691,7 +790,12 @@ function processImageToGrid(imgSrc, reqW, reqH) {
             continue;
           }
 
-          gridData[y][x] = findClosestColor(avgR, avgG, avgB, colors);
+          if (useDmcPalette) {
+            var closestDmc = findClosestDmcEntry(avgR, avgG, avgB);
+            gridData[y][x] = closestDmc ? closestDmc.hex : findClosestColor(avgR, avgG, avgB, colors);
+          } else {
+            gridData[y][x] = findClosestColor(avgR, avgG, avgB, colors);
+          }
         }
       }
       resolve(gridData);
@@ -956,7 +1060,7 @@ async function handleGenerate() {
     repeat: getActiveTab('repeat-tabs'),
     flow: getActiveTab('flow-tabs'),
     density: getActiveTab('density-tabs'),
-    colors: currentRegion().colors,
+    colors: getRegionPaletteColors(),
   };
 
   if (currentImageFile) {
@@ -965,7 +1069,7 @@ async function handleGenerate() {
   }
 
   var isAnimating = true;
-  var palette = currentRegion().colors;
+  var palette = getRegionPaletteColors();
 
   var threads = [];
   for (var i = 0; i < 5; i++) {
@@ -1214,6 +1318,181 @@ function closePublishModal() {
   setPublishFeedback('', '', false);
 }
 
+function getAdminModeKey() {
+  try {
+    return (localStorage.getItem(ADMIN_KEY_STORAGE) || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function setFeedbackSubmitStatus(message, variant, asHtml) {
+  var feedback = document.getElementById('feedback-submit-status');
+  if (!feedback) return;
+  if (!message) {
+    feedback.classList.add('hidden');
+    feedback.classList.remove('publish-feedback--error', 'publish-feedback--success');
+    feedback.textContent = '';
+    return;
+  }
+  if (asHtml) {
+    feedback.innerHTML = message;
+  } else {
+    feedback.textContent = message;
+  }
+  feedback.classList.remove('hidden');
+  feedback.classList.toggle('publish-feedback--error', variant === 'error');
+  feedback.classList.toggle('publish-feedback--success', variant === 'success');
+}
+
+function formatFeedbackDate(isoValue) {
+  if (!isoValue) return '';
+  var normalized = String(isoValue).replace(' ', 'T');
+  if (normalized.indexOf('Z') === -1 && normalized.indexOf('+') === -1) {
+    normalized += 'Z';
+  }
+  var d = new Date(normalized);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function renderAdminFeedback(items) {
+  var listEl = document.getElementById('feedback-admin-list');
+  var statusEl = document.getElementById('feedback-admin-status');
+  if (!listEl || !statusEl) return;
+
+  listEl.innerHTML = '';
+  if (!Array.isArray(items) || items.length === 0) {
+    statusEl.textContent = 'No feedback yet.';
+    return;
+  }
+
+  statusEl.textContent = items.length + ' feedback entr' + (items.length === 1 ? 'y' : 'ies');
+  items.forEach(function (item) {
+    var row = document.createElement('article');
+    row.className = 'feedback-admin-item';
+
+    var messageEl = document.createElement('div');
+    messageEl.className = 'feedback-admin-item-message';
+    messageEl.textContent = String(item.message || '');
+
+    var metaEl = document.createElement('div');
+    metaEl.className = 'feedback-admin-item-meta';
+    var metaParts = [];
+    if (item.page) metaParts.push('Page: ' + item.page);
+    if (item.contact) metaParts.push('Contact: ' + item.contact);
+    if (item.ip_hash) metaParts.push('IP hash: ' + item.ip_hash);
+    if (item.created_at) metaParts.push(formatFeedbackDate(item.created_at));
+    if (item.context) metaParts.push('Context: ' + item.context);
+    metaEl.textContent = metaParts.join(' | ');
+
+    row.appendChild(messageEl);
+    row.appendChild(metaEl);
+    listEl.appendChild(row);
+  });
+}
+
+async function loadAdminFeedback() {
+  var wrapEl = document.getElementById('feedback-admin-wrap');
+  var statusEl = document.getElementById('feedback-admin-status');
+  var listEl = document.getElementById('feedback-admin-list');
+  var adminKey = getAdminModeKey();
+  if (!wrapEl || !statusEl || !listEl || !adminKey) return;
+
+  statusEl.textContent = 'Loading feedback...';
+  listEl.innerHTML = '';
+
+  try {
+    var resp = await fetch('/api/admin/feedback?limit=50', {
+      headers: { 'X-Admin-Key': adminKey }
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      throw new Error(data.detail || 'Failed to load feedback inbox.');
+    }
+    renderAdminFeedback(data.items || []);
+  } catch (err) {
+    statusEl.textContent = err.message || 'Failed to load feedback inbox.';
+  }
+}
+
+function openFeedbackModal() {
+  var modal = document.getElementById('feedback-modal');
+  var messageInput = document.getElementById('feedback-message');
+  var contactInput = document.getElementById('feedback-contact');
+  var adminWrap = document.getElementById('feedback-admin-wrap');
+  if (!modal) return;
+
+  setFeedbackSubmitStatus('', '', false);
+  if (messageInput) messageInput.value = '';
+  if (contactInput) contactInput.value = '';
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden', 'false');
+  if (messageInput) messageInput.focus();
+
+  if (adminWrap) {
+    if (getAdminModeKey()) {
+      adminWrap.classList.remove('hidden');
+      loadAdminFeedback();
+    } else {
+      adminWrap.classList.add('hidden');
+    }
+  }
+}
+
+function closeFeedbackModal() {
+  var modal = document.getElementById('feedback-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+  setFeedbackSubmitStatus('', '', false);
+}
+
+async function handleFeedbackSubmit() {
+  var submitBtn = document.getElementById('feedback-submit');
+  var messageInput = document.getElementById('feedback-message');
+  var contactInput = document.getElementById('feedback-contact');
+  if (!submitBtn || !messageInput || !contactInput) return;
+
+  var message = messageInput.value.trim();
+  var contact = contactInput.value.trim();
+  if (!message) {
+    setFeedbackSubmitStatus('Please enter feedback before submitting.', 'error', false);
+    return;
+  }
+
+  submitBtn.disabled = true;
+  setFeedbackSubmitStatus('Sending feedback...', '', false);
+  try {
+    var payload = {
+      message: message,
+      contact: contact,
+      page: 'studio',
+      context: 'region=' + state.region + ',grid=' + state.gridWidth + 'x' + state.gridHeight
+    };
+    var resp = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      throw new Error(data.detail || 'Failed to send feedback.');
+    }
+    setFeedbackSubmitStatus('Thanks for the feedback!', 'success', false);
+    if (getAdminModeKey()) {
+      loadAdminFeedback();
+    }
+    setTimeout(function () {
+      closeFeedbackModal();
+    }, 850);
+  } catch (err) {
+    setFeedbackSubmitStatus(err.message || 'Failed to send feedback.', 'error', false);
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
 async function handlePublishSubmit() {
   var submitBtn = document.getElementById('publish-submit');
   var nameInput = document.getElementById('publish-name');
@@ -1344,10 +1623,62 @@ function handleClear() {
   renderCanvas();
 }
 
+function getColorCounts() {
+  var counts = {};
+  for (var y = 0; y < state.gridHeight; y++) {
+    for (var x = 0; x < state.gridWidth; x++) {
+      var color = state.gridData[y] && state.gridData[y][x];
+      if (!color) continue;
+      var normalized = normalizeHexColor(color);
+      if (!isValidHexColor(normalized)) continue;
+      counts[normalized] = (counts[normalized] || 0) + 1;
+    }
+  }
+  return counts;
+}
+
+function getLegendColors(colorCounts) {
+  return Object.keys(colorCounts).sort(function (a, b) {
+    if (colorCounts[b] !== colorCounts[a]) return colorCounts[b] - colorCounts[a];
+    return a.localeCompare(b);
+  });
+}
+
+function formatLegendLabel(color, count) {
+  var dmc = getDmcEntryForHex(color);
+  if (dmc) {
+    return 'DMC ' + dmc.code + ' ' + dmc.name + ' · ' + count;
+  }
+  return color + ' · ' + count;
+}
+
+function escapeSvgText(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getDmcLegendEntries(colorCounts) {
+  return getLegendColors(colorCounts).map(function (color) {
+    var dmc = getDmcEntryForHex(color);
+    return {
+      color: color,
+      count: colorCounts[color],
+      dmcCode: dmc ? dmc.code : '',
+      dmcName: dmc ? dmc.name : '',
+    };
+  });
+}
+
 function handleExportJSON() {
+  var colorCounts = getColorCounts();
   var blob = new Blob([JSON.stringify({
     gridWidth: state.gridWidth, gridHeight: state.gridHeight,
     gridData: state.gridData, region: state.region, patternInfo: state.patternInfo,
+    dmcLegend: getDmcLegendEntries(colorCounts),
   }, null, 2)], { type: 'application/json' });
   downloadBlob(blob, stampedName('json'));
 }
@@ -1364,14 +1695,8 @@ function handleExportSVG() {
   var cs = 10;
   var vm = state.viewMode;
 
-  var colorCounts = {};
-  for (var cy = 0; cy < h; cy++) {
-    for (var cx = 0; cx < w; cx++) {
-      var cc = state.gridData[cy] && state.gridData[cy][cx];
-      if (cc) colorCounts[cc] = (colorCounts[cc] || 0) + 1;
-    }
-  }
-  var colors = Object.keys(colorCounts);
+  var colorCounts = getColorCounts();
+  var colors = getLegendColors(colorCounts);
   var itemW = 110;
   var itemsPerRow = Math.max(1, Math.floor((w * cs) / itemW));
   var legendRows = Math.ceil((colors.length + 1) / itemsPerRow);
@@ -1428,7 +1753,7 @@ function handleExportSVG() {
   var lx = 10, ly = h * cs + 16;
   colors.forEach(function (color) {
     out.push('<rect x="' + lx + '" y="' + (ly - 9) + '" width="12" height="12" fill="' + color + '" rx="2"/>');
-    out.push('<text x="' + (lx + 16) + '" y="' + ly + '" font-family="monospace" font-size="9.5" fill="#5A4A3A">' + color + ' \u00b7 ' + colorCounts[color] + '</text>');
+    out.push('<text x="' + (lx + 16) + '" y="' + ly + '" font-family="monospace" font-size="9.5" fill="#5A4A3A">' + escapeSvgText(formatLegendLabel(color, colorCounts[color])) + '</text>');
     lx += itemW;
     if (lx > svgW - itemW) { lx = 10; ly += 20; }
   });
@@ -1526,13 +1851,8 @@ function handleExportPDF() {
   doc.setLineWidth(0.3);
   doc.rect(imgX, imgY, fitW, fitH);
 
-  var colorCounts = {};
-  for (var ply = 0; ply < h; ply++) {
-    for (var plx = 0; plx < w; plx++) {
-      var plc = state.gridData[ply] && state.gridData[ply][plx];
-      if (plc) colorCounts[plc] = (colorCounts[plc] || 0) + 1;
-    }
-  }
+  var colorCounts = getColorCounts();
+  var legendColors = getLegendColors(colorCounts);
 
   var lgy = imgY + fitH + 7;
   doc.setFontSize(7.5);
@@ -1544,7 +1864,7 @@ function handleExportPDF() {
   var lcx = margin, colW = 52;
   var maxCols = Math.max(1, Math.floor(usableW / colW));
   var colIdx = 0;
-  Object.keys(colorCounts).forEach(function (color) {
+  legendColors.forEach(function (color) {
     var rgb = hexToRgb(color);
     doc.setFillColor(rgb[0], rgb[1], rgb[2]);
     doc.roundedRect(lcx, lgy - 2.8, 5, 5, 1, 1, 'F');
@@ -1554,7 +1874,7 @@ function handleExportPDF() {
     doc.setFont('courier', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(60, 50, 40);
-    doc.text(color + '  ' + colorCounts[color].toLocaleString(), lcx + 6.5, lgy + 1.2);
+    doc.text(formatLegendLabel(color, colorCounts[color].toLocaleString()), lcx + 6.5, lgy + 1.2);
     colIdx++;
     if (colIdx >= maxCols) { colIdx = 0; lcx = margin; lgy += 7; }
     else { lcx += colW; }
@@ -1828,6 +2148,18 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('keydown', function (e) {
     var publishModal = document.getElementById('publish-modal');
     var publishOpen = publishModal && !publishModal.classList.contains('hidden');
+    var feedbackModal = document.getElementById('feedback-modal');
+    var feedbackOpen = feedbackModal && !feedbackModal.classList.contains('hidden');
+    if (feedbackOpen && e.key === 'Escape') {
+      e.preventDefault();
+      closeFeedbackModal();
+      return;
+    }
+    if (feedbackOpen && e.key === 'Enter' && e.target.id !== 'feedback-message') {
+      e.preventDefault();
+      handleFeedbackSubmit();
+      return;
+    }
     if (publishOpen && e.key === 'Escape') {
       e.preventDefault();
       closePublishModal();
@@ -1879,11 +2211,22 @@ document.addEventListener('DOMContentLoaded', function () {
   // Export
   document.getElementById('save-design').addEventListener('click', handleSaveDesign);
   document.getElementById('publish-btn').addEventListener('click', openPublishModal);
+  document.getElementById('feedback-btn').addEventListener('click', openFeedbackModal);
   document.getElementById('publish-cancel').addEventListener('click', closePublishModal);
   document.getElementById('publish-submit').addEventListener('click', handlePublishSubmit);
+  document.getElementById('feedback-cancel').addEventListener('click', closeFeedbackModal);
+  document.getElementById('feedback-submit').addEventListener('click', handleFeedbackSubmit);
+  document.getElementById('feedback-admin-refresh').addEventListener('click', function () {
+    loadAdminFeedback();
+  });
   document.getElementById('publish-modal').addEventListener('click', function (e) {
     if (e.target && e.target.id === 'publish-modal') {
       closePublishModal();
+    }
+  });
+  document.getElementById('feedback-modal').addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'feedback-modal') {
+      closeFeedbackModal();
     }
   });
   document.getElementById('download-btn').addEventListener('click', handleDownload);
