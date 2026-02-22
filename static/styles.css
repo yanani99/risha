@@ -265,6 +265,62 @@ body::after {
   border-radius: 3px;
 }
 
+/* ── Mode switcher ───────────────────────────────────────── */
+
+.mode-switcher {
+  display: flex;
+  gap: 2px;
+  background: var(--border);
+  border-radius: var(--radius);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.mode-tab {
+  flex: 1;
+  text-align: center;
+  padding: 8px 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius) - 1px);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.mode-tab:hover {
+  color: var(--text-mid);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.mode-tab--on {
+  color: var(--accent) !important;
+  background: var(--bg-input) !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.sidebar-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sidebar-panel.hidden {
+  display: none;
+}
+
+.practice-intro p {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-mid);
+  line-height: 1.5;
+  margin: 0;
+}
+
 /* ── Staggered entrance ──────────────────────────────────── */
 
 @keyframes fadeUp {
@@ -493,9 +549,22 @@ body::after {
   line-height: 1.4;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── Dropzone ────────────────────────────────────────────── */
 
 .dropzone {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -648,6 +717,86 @@ body::after {
   user-select: none;
 }
 
+/* ── Practice Designs ────────────────────────────────────── */
+
+.practice-designs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.practice-loading,
+.practice-empty {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-style: italic;
+  margin: 0;
+}
+
+.practice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.practice-difficulty {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  width: fit-content;
+}
+
+.practice-difficulty--easy {
+  color: #2f6b3a;
+  background: rgba(47, 107, 58, 0.1);
+}
+
+.practice-difficulty--medium {
+  color: #8a6d1b;
+  background: rgba(138, 109, 27, 0.1);
+}
+
+.practice-difficulty--hard {
+  color: #8b1515;
+  background: rgba(139, 21, 21, 0.1);
+}
+
+.practice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.practice-btn {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-main);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.practice-btn:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+  border-color: rgba(var(--region-r), var(--region-g), var(--region-b), 0.35);
+}
+
+.practice-btn:active {
+  transform: scale(0.98);
+}
+
 /* ── Sliders ─────────────────────────────────────────────── */
 
 .slider-pair {
@@ -674,6 +823,37 @@ body::after {
   font-size: 12px;
   font-weight: 500;
   color: var(--accent);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 4px;
+  width: 50px;
+  text-align: right;
+  transition: border-color 0.15s, background-color 0.15s;
+  -moz-appearance: textfield;
+}
+
+.slider-num::-webkit-outer-spin-button,
+.slider-num::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.slider-num:hover {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.slider-num:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--card);
+}
+
+.slider-num.error {
+  border-color: #c53030;
+  background: rgba(197, 48, 48, 0.1);
+  color: #c53030;
 }
 
 .range {
@@ -1218,6 +1398,30 @@ body::after {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
+}
+
+.info-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.15s, color 0.15s;
+}
+
+.info-close:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text-main);
 }
 
 .info-pill {

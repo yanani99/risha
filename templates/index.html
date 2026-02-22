@@ -62,119 +62,137 @@
 
       <div class="sidebar-body">
 
-        <div class="field">
-          <label class="label" for="description">Describe your pattern</label>
-          <textarea id="description" class="textarea" rows="2"
-            placeholder="Cypress trees, stars, Ramallah wedding panel..."></textarea>
+        <div class="mode-switcher">
+          <button class="mode-tab mode-tab--on" data-mode="create">Create</button>
+          <button class="mode-tab" data-mode="practice">Practice</button>
         </div>
 
-        <div class="field">
-          <label class="label">Reference image</label>
-          <div class="upload-group">
-            <label id="drop-area" class="dropzone">
-              <div id="img-preview-wrap" class="img-preview hidden">
-                <img id="img-preview" alt="Preview">
-                <button id="img-clear" class="img-clear" type="button" title="Remove">&times;</button>
+        <div id="panel-create" class="sidebar-panel">
+
+          <div class="field">
+            <label class="label" for="description">Describe your pattern</label>
+            <textarea id="description" class="textarea" rows="2"
+              placeholder="Cypress trees, stars, Ramallah wedding panel..."></textarea>
+          </div>
+
+          <div class="field">
+            <label class="label">Reference image</label>
+            <div class="upload-group">
+              <div id="drop-area" class="dropzone">
+                <div id="img-preview-wrap" class="img-preview hidden">
+                  <img id="img-preview" alt="Preview">
+                  <button id="img-clear" class="img-clear" type="button" title="Remove">&times;</button>
+                </div>
+                <div id="drop-prompt" class="drop-prompt">
+                  <svg class="drop-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M3 13.5v1.75A1.75 1.75 0 004.75 17h10.5A1.75 1.75 0 0017 15.25V13.5M10 3v9M7 9l3 3 3-3" />
+                  </svg>
+                  <span id="file-label">Drop or select</span>
+                </div>
+                <input id="reference-image" type="file" accept="image/*" class="visually-hidden">
               </div>
-              <div id="drop-prompt" class="drop-prompt">
-                <svg class="drop-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3">
-                  <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M3 13.5v1.75A1.75 1.75 0 004.75 17h10.5A1.75 1.75 0 0017 15.25V13.5M10 3v9M7 9l3 3 3-3" />
+              <label class="camera-label" title="Take a photo with your camera">
+                <svg class="camera-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path
+                    d="M2 7.5A1.5 1.5 0 013.5 6H5l1.5-2h7L15 6h1.5A1.5 1.5 0 0118 7.5v8A1.5 1.5 0 0116.5 17h-13A1.5 1.5 0 012 15.5V7.5z" />
+                  <circle cx="10" cy="11" r="2.5" />
                 </svg>
-                <span id="file-label">Drop or select</span>
-              </div>
-              <input id="reference-image" type="file" accept="image/*" style="display:none">
-            </label>
-            <label class="camera-label" title="Take a photo with your camera">
-              <svg class="camera-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path
-                  d="M2 7.5A1.5 1.5 0 013.5 6H5l1.5-2h7L15 6h1.5A1.5 1.5 0 0118 7.5v8A1.5 1.5 0 0116.5 17h-13A1.5 1.5 0 012 15.5V7.5z" />
-                <circle cx="10" cy="11" r="2.5" />
-              </svg>
-              <span>Camera</span>
-              <input id="reference-camera" type="file" accept="image/*" capture="environment" style="display:none">
-            </label>
-          </div>
-        </div>
-
-        <div class="sep sep--style"><span>Style</span></div>
-
-        <div class="field field--region">
-          <label class="label" for="region-select">Region</label>
-          <select id="region-select" class="select">
-            <option value="ramallah">Ramallah — رام الله</option>
-            <option value="bethlehem">Bethlehem — بيت لحم</option>
-            <option value="hebron">Al-Khalil — الخليل</option>
-            <option value="jaffa">Yaffa — يافا</option>
-            <option value="gaza">Gaza — غزة</option>
-            <option value="beersaba">Bir Al-Sabi' — بئر السبع</option>
-            <option value="quds">Al-Quds — القدس</option>
-            <option value="jalil">Al-Jalil — الجليل</option>
-            <option value="nablus">Nablus — نابلس</option>
-            <option value="lyddramla">Al-Lydd &amp; Ramla — اللد والرملة</option>
-          </select>
-          <div id="region-info" class="region-info"></div>
-        </div>
-
-        <div class="field">
-          <label class="label" for="motif-select">Motif</label>
-          <select id="motif-select" class="select"></select>
-        </div>
-
-        <div class="field">
-          <label class="label">Repeat</label>
-          <div class="tab-group" id="repeat-tabs">
-            <button class="tab tab--on" data-value="single">Single</button>
-            <button class="tab" data-value="repeating">Repeating</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="label">Flow</label>
-          <div class="tab-group" id="flow-tabs">
-            <button class="tab tab--on" data-value="radial">Radial</button>
-            <button class="tab" data-value="horizontal">Horizontal</button>
-            <button class="tab" data-value="vertical">Vertical</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="label">Density</label>
-          <div class="tab-group" id="density-tabs">
-            <button class="tab" data-value="sparse">Sparse</button>
-            <button class="tab tab--on" data-value="balanced">Balanced</button>
-            <button class="tab" data-value="dense">Dense</button>
-          </div>
-        </div>
-
-        <div class="sep sep--grid"><span>Grid</span></div>
-
-        <div class="field field--grid-sliders">
-          <div class="slider-pair">
-            <div class="slider-group">
-              <div class="slider-meta">
-                <span class="label">Width</span>
-                <span class="slider-num" id="width-val">160</span>
-              </div>
-              <input id="grid-width" type="range" min="10" max="200" value="160" class="range">
-            </div>
-            <div class="slider-group">
-              <div class="slider-meta">
-                <span class="label">Height</span>
-                <span class="slider-num" id="height-val">80</span>
-              </div>
-              <input id="grid-height" type="range" min="10" max="200" value="80" class="range">
+                <span>Camera</span>
+                <input id="reference-camera" type="file" accept="image/*" capture="environment" class="visually-hidden">
+              </label>
             </div>
           </div>
+
+          <div class="sep sep--style"><span>Style</span></div>
+
+          <div class="field field--region">
+            <label class="label" for="region-select">Region</label>
+            <select id="region-select" class="select">
+              <option value="ramallah">Ramallah — رام الله</option>
+              <option value="bethlehem">Bethlehem — بيت لحم</option>
+              <option value="hebron">Al-Khalil — الخليل</option>
+              <option value="jaffa">Yaffa — يافا</option>
+              <option value="gaza">Gaza — غزة</option>
+              <option value="beersaba">Bir Al-Sabi' — بئر السبع</option>
+              <option value="quds">Al-Quds — القدس</option>
+              <option value="jalil">Al-Jalil — الجليل</option>
+              <option value="nablus">Nablus — نابلس</option>
+              <option value="lyddramla">Al-Lydd &amp; Ramla — اللد والرملة</option>
+            </select>
+            <div id="region-info" class="region-info"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="motif-select">Motif</label>
+            <select id="motif-select" class="select"></select>
+          </div>
+
+          <div class="field">
+            <label class="label">Repeat</label>
+            <div class="tab-group" id="repeat-tabs">
+              <button class="tab tab--on" data-value="single">Single</button>
+              <button class="tab" data-value="repeating">Repeating</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">Flow</label>
+            <div class="tab-group" id="flow-tabs">
+              <button class="tab tab--on" data-value="radial">Radial</button>
+              <button class="tab" data-value="horizontal">Horizontal</button>
+              <button class="tab" data-value="vertical">Vertical</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">Density</label>
+            <div class="tab-group" id="density-tabs">
+              <button class="tab" data-value="sparse">Sparse</button>
+              <button class="tab tab--on" data-value="balanced">Balanced</button>
+              <button class="tab" data-value="dense">Dense</button>
+            </div>
+          </div>
+
+          <div class="sep sep--grid"><span>Grid</span></div>
+
+          <div class="field field--grid-sliders">
+            <div class="slider-pair">
+              <div class="slider-group">
+                <div class="slider-meta">
+                  <span class="label">Width</span>
+                  <input type="number" class="slider-num" id="width-val" value="160" min="10" max="200">
+                </div>
+                <input id="grid-width" type="range" min="10" max="200" value="160" class="range">
+              </div>
+              <div class="slider-group">
+                <div class="slider-meta">
+                  <span class="label">Height</span>
+                  <input type="number" class="slider-num" id="height-val" value="80" min="10" max="200">
+                </div>
+                <input id="grid-height" type="range" min="10" max="200" value="80" class="range">
+              </div>
+            </div>
+          </div>
+
+          <button id="generate-btn" class="gen-btn">
+            <span id="generate-text">Generate</span>
+            <span id="generate-spinner" class="spin hidden"></span>
+          </button>
+
+          <div id="error-area" class="error hidden"></div>
+
         </div>
 
-        <button id="generate-btn" class="gen-btn">
-          <span id="generate-text">Generate</span>
-          <span id="generate-spinner" class="spin hidden"></span>
-        </button>
-
-        <div id="error-area" class="error hidden"></div>
+        <div id="panel-practice" class="sidebar-panel hidden">
+          <div class="practice-intro">
+            <p>Load a pre-built tatreez design to study and practice stitching. Pick a difficulty to get started.</p>
+          </div>
+          <div id="practice-designs" class="practice-designs">
+            <p class="practice-loading">Loading designs&hellip;</p>
+          </div>
+        </div>
 
       </div>
     </aside>
@@ -367,6 +385,7 @@
         </div>
 
         <div id="info-panel" class="info hidden">
+          <button id="info-close" class="info-close" type="button" title="Dismiss">&times;</button>
           <span class="info-pill">Pattern</span>
           <div class="info-body">
             <strong id="info-name"></strong>

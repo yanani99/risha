@@ -644,9 +644,9 @@ function processImageToGrid(imgSrc, reqW, reqH) {
       state.gridWidth = finalW;
       state.gridHeight = finalH;
       document.getElementById('grid-width').value = finalW;
-      document.getElementById('width-val').textContent = finalW;
+      document.getElementById('width-val').value = finalW;
       document.getElementById('grid-height').value = finalH;
-      document.getElementById('height-val').textContent = finalH;
+      document.getElementById('height-val').value = finalH;
 
       var offCanvas = document.createElement('canvas');
       offCanvas.width = img.width;
@@ -809,9 +809,9 @@ function renderPatternHistory() {
         state.gridWidth = item.width;
         state.gridHeight = item.height;
         document.getElementById('grid-width').value = state.gridWidth;
-        document.getElementById('width-val').textContent = state.gridWidth;
+        document.getElementById('width-val').value = state.gridWidth;
         document.getElementById('grid-height').value = state.gridHeight;
-        document.getElementById('height-val').textContent = state.gridHeight;
+        document.getElementById('height-val').value = state.gridHeight;
         state.gridData = item.data.map(function (row) { return row.slice(); });
         if (item.name && item.desc) {
           state.patternInfo = { name: item.name, description: item.desc };
@@ -1023,9 +1023,9 @@ async function handleGenerate() {
     state.gridWidth = reqW;
     state.gridHeight = reqH;
     document.getElementById('grid-width').value = reqW;
-    document.getElementById('width-val').textContent = reqW;
+    document.getElementById('width-val').value = reqW;
     document.getElementById('grid-height').value = reqH;
-    document.getElementById('height-val').textContent = reqH;
+    document.getElementById('height-val').value = reqH;
 
     if (data.imageBase64) {
       if (data.name || data.description) {
@@ -1310,9 +1310,9 @@ function tryLoadPendingGalleryDesign() {
   var regionSelect = document.getElementById('region-select');
   if (regionSelect) regionSelect.value = state.region;
   document.getElementById('grid-width').value = state.gridWidth;
-  document.getElementById('width-val').textContent = state.gridWidth;
+  document.getElementById('width-val').value = state.gridWidth;
   document.getElementById('grid-height').value = state.gridHeight;
-  document.getElementById('height-val').textContent = state.gridHeight;
+  document.getElementById('height-val').value = state.gridHeight;
 
   populateMotifs();
   updateRegionInfo();
@@ -1333,6 +1333,97 @@ function tryLoadPendingGalleryDesign() {
   autoFitZoom();
   saveHistory();
   return true;
+}
+
+function loadPracticeDesign(path, name) {
+  fetch('/api/practice/' + path)
+    .then(function (r) {
+      if (!r.ok) throw new Error('Failed to load');
+      return r.json();
+    })
+    .then(function (design) {
+      var w = design.gridWidth || design.grid_width;
+      var h = design.gridHeight || design.grid_height;
+      var data = design.gridData || design.grid_data;
+      if (!w || !h || !Array.isArray(data)) return;
+
+      state.gridWidth = w;
+      state.gridHeight = h;
+      state.gridData = data.map(function (row) { return row.slice(); });
+
+      if (design.region && REGIONS[design.region]) {
+        state.region = design.region;
+        var regionSelect = document.getElementById('region-select');
+        if (regionSelect) regionSelect.value = state.region;
+        populateMotifs();
+        updateRegionInfo();
+        updateSwatches();
+      }
+
+      state.patternInfo = { name: name, description: 'Practice design — ' + name };
+      document.getElementById('info-name').textContent = state.patternInfo.name;
+      document.getElementById('info-desc').textContent = state.patternInfo.description;
+      document.getElementById('info-panel').classList.remove('hidden');
+
+      document.getElementById('grid-width').value = w;
+      document.getElementById('width-val').value = w;
+      document.getElementById('grid-height').value = h;
+      document.getElementById('height-val').value = h;
+
+      autoFitZoom();
+      saveHistory();
+      renderCanvas();
+    })
+    .catch(function () {
+      alert('Could not load practice design.');
+    });
+}
+
+function initPracticeDesigns() {
+  var container = document.getElementById('practice-designs');
+  if (!container) return;
+
+  fetch('/api/practice')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (!data.items || !data.items.length) {
+        container.innerHTML = '<p class="practice-empty">No practice designs available.</p>';
+        return;
+      }
+
+      var difficulties = {};
+      data.items.forEach(function (item) {
+        if (!difficulties[item.difficulty]) difficulties[item.difficulty] = [];
+        difficulties[item.difficulty].push(item);
+      });
+
+      var order = ['easy', 'medium', 'hard'];
+      var html = '';
+      order.forEach(function (diff) {
+        var items = difficulties[diff];
+        if (!items) return;
+        html += '<div class="practice-group">';
+        html += '<span class="practice-difficulty practice-difficulty--' + diff + '">' + diff + '</span>';
+        html += '<div class="practice-list">';
+        items.forEach(function (item) {
+          html += '<button class="practice-btn" data-path="' + item.path + '" data-name="' + item.name + '">';
+          html += item.name;
+          html += '</button>';
+        });
+        html += '</div></div>';
+      });
+
+      container.innerHTML = html;
+
+      container.addEventListener('click', function (e) {
+        var btn = e.target.closest('.practice-btn');
+        if (!btn) return;
+        loadPracticeDesign(btn.dataset.path, btn.dataset.name);
+      });
+    })
+    .catch(function () {
+      container.innerHTML = '<p class="practice-empty">Could not load practice designs.</p>';
+    });
 }
 
 function handleClear() {
@@ -1618,7 +1709,10 @@ document.addEventListener('DOMContentLoaded', function () {
   ctx = canvas.getContext('2d', { alpha: false });
   loadRecentColors();
 
+  state.gridWidth = parseInt(document.getElementById('grid-width').value, 10) || 30;
+  state.gridHeight = parseInt(document.getElementById('grid-height').value, 10) || 30;
   state.gridData = initGrid(state.gridWidth, state.gridHeight);
+  autoFitZoom();
   renderCanvas();
   updateSwatches();
   renderRecentColors();
@@ -1626,6 +1720,7 @@ document.addEventListener('DOMContentLoaded', function () {
   updateRegionInfo();
   var loadedPendingDesign = tryLoadPendingGalleryDesign();
   renderPatternHistory();
+  initPracticeDesigns();
   if (!loadedPendingDesign) {
     saveHistory(); // Initialize first history state
   }
@@ -1635,6 +1730,23 @@ document.addEventListener('DOMContentLoaded', function () {
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+
+  // Info panel close
+  document.getElementById('info-close').addEventListener('click', function () {
+    document.getElementById('info-panel').classList.add('hidden');
+  });
+
+  // Mode switcher
+  var modeTabs = document.querySelectorAll('.mode-tab');
+  modeTabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      modeTabs.forEach(function (t) { t.classList.remove('mode-tab--on'); });
+      tab.classList.add('mode-tab--on');
+      var mode = tab.dataset.mode;
+      document.getElementById('panel-create').classList.toggle('hidden', mode !== 'create');
+      document.getElementById('panel-practice').classList.toggle('hidden', mode !== 'practice');
+    });
+  });
 
   // Region change -> update swatches + motifs
   document.getElementById('region-select').addEventListener('change', function (e) {
@@ -1648,19 +1760,60 @@ document.addEventListener('DOMContentLoaded', function () {
   // Sliders
   var widthSlider = document.getElementById('grid-width');
   var heightSlider = document.getElementById('grid-height');
+  var widthInput = document.getElementById('width-val');
+  var heightInput = document.getElementById('height-val');
+
+  function validateDimensionInput(input, slider) {
+    var val = parseInt(input.value, 10);
+    if (isNaN(val) || val < 10 || val > 200) {
+      input.classList.add('error');
+      return null;
+    }
+    input.classList.remove('error');
+    slider.value = val;
+    return val;
+  }
+
   widthSlider.addEventListener('input', function (e) {
-    document.getElementById('width-val').textContent = e.target.value;
+    widthInput.value = e.target.value;
+    widthInput.classList.remove('error');
   });
   document.getElementById('grid-width').addEventListener('change', function (e) {
     var val = parseInt(e.target.value, 10);
-    document.getElementById('width-val').textContent = val;
+    widthInput.value = val;
+    widthInput.classList.remove('error');
     resizeGrid(val, state.gridHeight);
   });
-  heightSlider.addEventListener('input', function (e) { document.getElementById('height-val').textContent = e.target.value; });
+
+  widthInput.addEventListener('input', function () {
+    validateDimensionInput(widthInput, widthSlider);
+  });
+  widthInput.addEventListener('change', function () {
+    var val = validateDimensionInput(widthInput, widthSlider);
+    if (val !== null) {
+      resizeGrid(val, state.gridHeight);
+    }
+  });
+
+  heightSlider.addEventListener('input', function (e) {
+    heightInput.value = e.target.value;
+    heightInput.classList.remove('error');
+  });
   document.getElementById('grid-height').addEventListener('change', function (e) {
     var val = parseInt(e.target.value, 10);
-    document.getElementById('height-val').textContent = val;
+    heightInput.value = val;
+    heightInput.classList.remove('error');
     resizeGrid(state.gridWidth, val);
+  });
+
+  heightInput.addEventListener('input', function () {
+    validateDimensionInput(heightInput, heightSlider);
+  });
+  heightInput.addEventListener('change', function () {
+    var val = validateDimensionInput(heightInput, heightSlider);
+    if (val !== null) {
+      resizeGrid(state.gridWidth, val);
+    }
   });
 
   // Generate
@@ -1698,8 +1851,12 @@ document.addEventListener('DOMContentLoaded', function () {
     e.stopPropagation();
     clearImagePreview();
   });
-  // Drag and drop
+  // Click to open file picker
   var dropArea = document.getElementById('drop-area');
+  dropArea.addEventListener('click', function (e) {
+    if (e.target.closest('#img-clear')) return;
+    document.getElementById('reference-image').click();
+  });
   ['dragenter', 'dragover'].forEach(function (evt) {
     dropArea.addEventListener(evt, function (e) { e.preventDefault(); dropArea.classList.add('drag-over'); });
   });
