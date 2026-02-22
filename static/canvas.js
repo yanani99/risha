@@ -1632,6 +1632,41 @@ document.addEventListener('DOMContentLoaded', function () {
     saveHistory(); // Initialize first history state
   }
   updateHistoryButtons();
+  var mobileLayoutQuery = window.matchMedia('(max-width: 800px)');
+  var lastViewportOrientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+
+  if (mobileLayoutQuery.matches) {
+    // Let the first layout settle before fitting the canvas.
+    setTimeout(function () {
+      autoFitZoom();
+    }, 60);
+  }
+
+  function handleViewportResize() {
+    var nextOrientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+    if (mobileLayoutQuery.matches && nextOrientation !== lastViewportOrientation) {
+      lastViewportOrientation = nextOrientation;
+      autoFitZoom();
+      return;
+    }
+
+    lastViewportOrientation = nextOrientation;
+    clampPan();
+    renderCanvas();
+  }
+
+  var resizeTick = null;
+  window.addEventListener('resize', function () {
+    if (resizeTick) cancelAnimationFrame(resizeTick);
+    resizeTick = requestAnimationFrame(handleViewportResize);
+  });
+
+  window.addEventListener('orientationchange', function () {
+    if (!mobileLayoutQuery.matches) return;
+    setTimeout(function () {
+      autoFitZoom();
+    }, 120);
+  });
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);

@@ -183,6 +183,15 @@
 
       <div class="toolbar">
         <div class="t-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-menu-btn" title="Menu" aria-label="Open menu"
+            aria-controls="sidebar" aria-expanded="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
 
           <div class="tool-group">
             <div class="btn-group">
@@ -310,29 +319,51 @@
           </div>
 
           <div class="t-sep"></div>
+
           <div class="tool-group">
             <div class="zoom-ctl">
               <button id="zoom-out" class="zoom-btn">&minus;</button>
               <span id="zoom-display" class="zoom-num">15</span>
               <button id="zoom-in" class="zoom-btn">+</button>
             </div>
-            <span class="tool-label" style="font-size: 10px;">Zoom</span>
+            <span class="tool-label">Zoom</span>
           </div>
 
           <div class="t-sep"></div>
 
           <div class="tool-group">
-            <div class="download-controls">
-              <button id="save-design" class="text-btn text-btn--save">Save Design</button>
-              <button id="publish-btn" class="text-btn">Publish</button>
+            <div class="btn-group">
+              <button id="save-design" class="icon-btn" title="Save design to local history">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 12.5H3a.5.5 0 01-.5-.5V2a.5.5 0 01.5-.5h5.59a.5.5 0 01.35.15l2.41 2.41a.5.5 0 01.15.35V12a.5.5 0 01-.5.5z" />
+                  <path d="M8.5 1.5v3h-4" />
+                  <path d="M5 8h4M5 10h2.5" />
+                </svg>
+              </button>
+              <button id="publish-btn" class="icon-btn" title="Publish to public gallery">
+                <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 1.5v7" />
+                  <polyline points="4.5,4 7,1.5 9.5,4" />
+                  <path d="M12 9v2.5a1 1 0 01-1 1H3a1 1 0 01-1-1V9" />
+                </svg>
+              </button>
+            </div>
+            <span class="tool-label">Save</span>
+          </div>
+
+          <div class="t-sep"></div>
+
+          <div class="tool-group">
+            <div class="export-group">
               <select id="download-format" class="toolbar-select" title="Download format">
                 <option value="png">PNG</option>
                 <option value="svg">SVG</option>
                 <option value="pdf">PDF</option>
                 <option value="json">JSON</option>
               </select>
-              <button id="download-btn" class="text-btn">
-                Download
+              <button id="download-btn" class="text-btn text-btn--export">
                 <svg class="icon icon--xs" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"
                   stroke-linecap="round">
                   <line x1="5" y1="1" x2="5" y2="7.5" />
@@ -341,20 +372,11 @@
                 </svg>
               </button>
             </div>
-            <span class="tool-label" style="font-size: 10px;">Save &amp; Download</span>
+            <span class="tool-label">Export</span>
           </div>
         </div>
       </div>
 
-
-      <!-- Mobile hamburger toggle -->
-      <button id="mobile-menu-btn" class="icon-btn mobile-menu-btn" title="Menu">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-      </button>
 
       <div class="canvas-area">
         <div class="canvas-area-inner">
@@ -392,6 +414,7 @@
       </aside>
     </main>
   </div>
+  <div id="sidebar-overlay" class="sidebar-overlay" aria-hidden="true"></div>
 
   <div id="publish-modal" class="modal hidden" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="publish-title">
@@ -421,9 +444,31 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="/static/canvas.js"></script>
   <script>
-    document.getElementById('mobile-menu-btn')?.addEventListener('click', function () {
-      document.getElementById('sidebar').classList.toggle('sidebar--open');
-    });
+    (function () {
+      var menuBtn = document.getElementById('mobile-menu-btn');
+      var sidebar = document.getElementById('sidebar');
+      var overlay = document.getElementById('sidebar-overlay');
+      if (!menuBtn || !sidebar || !overlay) return;
+
+      function setSidebarOpen(isOpen) {
+        sidebar.classList.toggle('sidebar--open', isOpen);
+        overlay.classList.toggle('sidebar-overlay--open', isOpen);
+        menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        overlay.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+      }
+
+      menuBtn.addEventListener('click', function () {
+        setSidebarOpen(!sidebar.classList.contains('sidebar--open'));
+      });
+
+      overlay.addEventListener('click', function () {
+        setSidebarOpen(false);
+      });
+
+      window.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') setSidebarOpen(false);
+      });
+    })();
   </script>
 </body>
 
