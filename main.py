@@ -35,7 +35,7 @@ logger = logging.getLogger("risha")
 MAX_GENERATE_BODY_BYTES = int(os.environ.get("MAX_GENERATE_BODY_BYTES", str(12 * 1024 * 1024)))
 MAX_GALLERY_BODY_BYTES = int(os.environ.get("MAX_GALLERY_BODY_BYTES", str(2 * 1024 * 1024)))
 GALLERY_ADMIN_KEY = os.environ.get("GALLERY_ADMIN_KEY", "")
-MAX_CONCURRENT_GENERATIONS = int(os.environ.get("MAX_CONCURRENT_GENERATIONS", "5"))
+MAX_CONCURRENT_GENERATIONS = int(os.environ.get("MAX_CONCURRENT_GENERATIONS", "20"))
 _generation_semaphore = asyncio.Semaphore(MAX_CONCURRENT_GENERATIONS)
 
 

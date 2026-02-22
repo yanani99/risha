@@ -1618,6 +1618,8 @@ document.addEventListener('DOMContentLoaded', function () {
   ctx = canvas.getContext('2d', { alpha: false });
   loadRecentColors();
 
+  state.gridWidth = parseInt(document.getElementById('grid-width').value, 10);
+  state.gridHeight = parseInt(document.getElementById('grid-height').value, 10);
   state.gridData = initGrid(state.gridWidth, state.gridHeight);
   renderCanvas();
   updateSwatches();
