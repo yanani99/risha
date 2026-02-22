@@ -1735,8 +1735,11 @@ document.addEventListener('DOMContentLoaded', function () {
     e.stopPropagation();
     clearImagePreview();
   });
-  // Drag and drop
+  // Click dropzone to open file picker
   var dropArea = document.getElementById('drop-area');
+  dropArea.addEventListener('click', function () {
+    document.getElementById('reference-image').click();
+  });
   ['dragenter', 'dragover'].forEach(function (evt) {
     dropArea.addEventListener(evt, function (e) { e.preventDefault(); dropArea.classList.add('drag-over'); });
   });

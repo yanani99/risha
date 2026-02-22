@@ -56,11 +56,7 @@ function hasAdminKey() {
   return !!getAdminKey();
 }
 
-function updateAdminButton() {
-  var adminBtn = document.getElementById('gallery-admin-btn');
-  if (!adminBtn) return;
-  adminBtn.textContent = hasAdminKey() ? 'Admin Login: On' : 'Admin Login';
-}
+function updateAdminButton() { }
 
 async function deleteDesign(item, buttonEl) {
   if (!item || !item.id) return;
@@ -271,13 +267,6 @@ async function loadGallery() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-  updateAdminButton();
-  var adminBtn = document.getElementById('gallery-admin-btn');
-  if (adminBtn) {
-    adminBtn.addEventListener('click', function () {
-      setOrClearAdminMode();
-    });
-  }
   loadGallery();
 });
 
