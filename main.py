@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+import asyncio
 import json
 import logging
 import os
@@ -34,6 +35,8 @@ logger = logging.getLogger("risha")
 MAX_GENERATE_BODY_BYTES = int(os.environ.get("MAX_GENERATE_BODY_BYTES", str(12 * 1024 * 1024)))
 MAX_GALLERY_BODY_BYTES = int(os.environ.get("MAX_GALLERY_BODY_BYTES", str(2 * 1024 * 1024)))
 GALLERY_ADMIN_KEY = os.environ.get("GALLERY_ADMIN_KEY", "")
+MAX_CONCURRENT_GENERATIONS = int(os.environ.get("MAX_CONCURRENT_GENERATIONS", "5"))
+_generation_semaphore = asyncio.Semaphore(MAX_CONCURRENT_GENERATIONS)
 
 
 def _db_candidates():
@@ -235,24 +238,37 @@ async def gallery(request: Request):
 
 @app.post("/api/generate")
 async def api_generate(body: GenerateRequest):
-    try:
-        result = await generate_pattern(
-            prompt=body.prompt,
-            image_base64=body.image_base64,
-            mime_type=body.mime_type,
-            width=body.width,
-            height=body.height,
-            region=body.region,
-            motif=body.motif,
-            repeat=body.repeat,
-            flow=body.flow,
-            density=body.density,
-            colors=body.colors,
+    if _generation_semaphore.locked():
+        logger.warning("Generation queue full (%d concurrent)", MAX_CONCURRENT_GENERATIONS)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Server is busy generating patterns for other users. Please try again in a moment.",
+                "retryable": True,
+            },
         )
-        return result
+    try:
+        async with _generation_semaphore:
+            result = await generate_pattern(
+                prompt=body.prompt,
+                image_base64=body.image_base64,
+                mime_type=body.mime_type,
+                width=body.width,
+                height=body.height,
+                region=body.region,
+                motif=body.motif,
+                repeat=body.repeat,
+                flow=body.flow,
+                density=body.density,
+                colors=body.colors,
+            )
+            return result
     except Exception as e:
         logger.exception("Generation failed: %s", e)
-        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error", "retryable": True},
+        )
 
 
 @app.post("/api/gallery")

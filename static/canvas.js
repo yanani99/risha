@@ -887,6 +887,43 @@ function autoFitZoom() {
 }
 
 var abortController = null;
+var GENERATE_MAX_RETRIES = 2;
+var GENERATE_RETRY_DELAY_MS = 2000;
+
+async function fetchWithRetry(url, options, textEl) {
+  var lastErr = null;
+  for (var attempt = 1; attempt <= GENERATE_MAX_RETRIES + 1; attempt++) {
+    if (options.signal && options.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+    try {
+      var resp = await fetch(url, options);
+      if (resp.ok) return resp;
+
+      var body = await resp.json().catch(function () { return { detail: resp.statusText }; });
+      var isRetryable = resp.status === 503 || resp.status === 429 || (body && body.retryable);
+
+      if (isRetryable && attempt <= GENERATE_MAX_RETRIES) {
+        lastErr = new Error(body.detail || 'Server busy');
+        if (textEl) textEl.textContent = 'Retrying (' + attempt + '/' + GENERATE_MAX_RETRIES + ')...';
+        await new Promise(function (r) { setTimeout(r, GENERATE_RETRY_DELAY_MS * attempt); });
+        continue;
+      }
+
+      throw new Error(body.detail || 'Generation failed');
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+
+      if (attempt <= GENERATE_MAX_RETRIES && err.message !== 'Generation failed') {
+        lastErr = err;
+        if (textEl) textEl.textContent = 'Retrying (' + attempt + '/' + GENERATE_MAX_RETRIES + ')...';
+        await new Promise(function (r) { setTimeout(r, GENERATE_RETRY_DELAY_MS * attempt); });
+        continue;
+      }
+      throw lastErr || err;
+    }
+  }
+  throw lastErr || new Error('Generation failed after retries');
+}
 
 async function handleGenerate() {
   var btn = document.getElementById('generate-btn');
@@ -894,7 +931,6 @@ async function handleGenerate() {
   var errorArea = document.getElementById('error-area');
   var spinner = document.getElementById('generate-spinner');
 
-  // Abort any in-flight requests gracefully
   if (abortController) {
     abortController.abort();
   }
@@ -907,7 +943,6 @@ async function handleGenerate() {
   errorArea.classList.add('hidden');
   errorArea.textContent = '';
 
-  // Get slider values safely AT START
   var reqW = parseInt(document.getElementById('grid-width').value, 10);
   var reqH = parseInt(document.getElementById('grid-height').value, 10);
 
@@ -932,7 +967,6 @@ async function handleGenerate() {
   var isAnimating = true;
   var palette = currentRegion().colors;
 
-  // A gentle organic flow: independent "threads" moving across the canvas
   var threads = [];
   for (var i = 0; i < 5; i++) {
     threads.push({
@@ -946,36 +980,30 @@ async function handleGenerate() {
   function magicAnimation() {
     if (!isAnimating) return;
 
-    // Fade existing cells occasionally (low chance so tails persist and fill up)
     for (var y = 0; y < state.gridHeight; y++) {
       for (var x = 0; x < state.gridWidth; x++) {
-        // Drop fade rate down from 85% to 99.5% so trails slowly build up
         if (state.gridData[y][x] && Math.random() > 0.995) {
           state.gridData[y][x] = '';
         }
       }
     }
 
-    // Move threads
     threads.forEach(function (t) {
       state.gridData[t.y][t.x] = t.color;
 
       t.x += t.dx;
       t.y += (Math.random() > 0.5 ? 1 : -1) * Math.floor(Math.random() * 2);
 
-      // Bounce off edges
       if (t.x < 0) { t.x = 0; t.dx = 1; }
       if (t.x >= state.gridWidth) { t.x = state.gridWidth - 1; t.dx = -1; }
       if (t.y < 0) t.y = 0;
       if (t.y >= state.gridHeight) t.y = state.gridHeight - 1;
 
-      // Occasionally switch color, keep it low so threads stay consistent
       if (Math.random() > 0.98) t.color = palette[Math.floor(Math.random() * palette.length)];
     });
 
     renderCanvas();
 
-    // Slow down the framerate slightly for a smoother feel
     setTimeout(function () {
       if (isAnimating) requestAnimationFrame(magicAnimation);
     }, 40);
@@ -983,17 +1011,12 @@ async function handleGenerate() {
   magicAnimation();
 
   try {
-    var resp = await fetch('/api/generate', {
+    var resp = await fetchWithRetry('/api/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: abortController.signal
-    });
-
-    if (!resp.ok) {
-      var err = await resp.json().catch(function () { return { detail: resp.statusText }; });
-      throw new Error(err.detail || 'Generation failed');
-    }
+    }, textEl);
 
     var data = await resp.json();
 
@@ -1040,7 +1063,6 @@ async function handleGenerate() {
   } catch (err) {
     isAnimating = false;
     if (err.name === 'AbortError') {
-      // Ignored, we just aborted
       return;
     }
     errorArea.textContent = err.message;
@@ -1050,9 +1072,8 @@ async function handleGenerate() {
     btn.disabled = false;
     textEl.textContent = 'Generate';
     spinner.classList.add('hidden');
-    saveHistory(); // Save history after generation completes
+    saveHistory();
 
-    // Save thumbnail 500ms later to give DOM/Canvas repaints time to finish morphing
     if (generationSucceeded) {
       setTimeout(function () {
         saveThumbnailToHistory('generated');
